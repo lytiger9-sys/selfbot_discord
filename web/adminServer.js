@@ -16,6 +16,10 @@ const {
     setMaintenanceModeEnabled
 } = require('../utils/maintenanceMode');
 const {
+    initializePanelBot,
+    shutdownPanelBot
+} = require('../sales/panels/panelBot');
+const {
     canFallbackPort,
     getBaseUrl,
     getClientId,
@@ -611,6 +615,11 @@ async function handleRequest(req, res) {
             const form = await parseFormBody(req);
             const enabled = /^(1|true|yes|on)$/i.test(String(form.maintenance_enabled || '').trim());
             await setMaintenanceModeEnabled(enabled);
+            if (enabled) {
+                shutdownPanelBot();
+            } else {
+                initializePanelBot().catch(() => {});
+            }
             redirect(
                 res,
                 appendFlash(

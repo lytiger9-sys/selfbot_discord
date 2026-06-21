@@ -12,6 +12,7 @@ const {
     getUserLicenseSummary,
     isLicenseActive
 } = require('../../utils/licenseUtils');
+const { getMaintenanceModeEnabled } = require('../../utils/maintenanceMode');
 
 let panelBotClient = null;
 let panelBotReady = false;
@@ -19,6 +20,7 @@ let panelBotInitStarted = false;
 let panelBotLoginPromise = null;
 let panelRefreshIntervalId = null;
 let panelRefreshPromise = null;
+const MAINTENANCE_MESSAGE = '셀프봇 테스트 중입니다';
 
 function getBotToken() {
     return process.env.BOT_TOKEN || process.env.PANEL_BOT_TOKEN || '';
@@ -70,7 +72,26 @@ function resetPanelBotState(destroyClient = false) {
     }
 }
 
+async function isMaintenanceModeEnabled() {
+    return getMaintenanceModeEnabled().catch(() => false);
+}
+
+async function replyMaintenanceNotice(interaction) {
+    const payload = { content: MAINTENANCE_MESSAGE, ephemeral: true };
+
+    if (interaction.deferred || interaction.replied) {
+        await interaction.followUp(payload).catch(() => {});
+        return;
+    }
+
+    await interaction.reply(payload).catch(() => {});
+}
+
 async function runPanelRefresh() {
+    if (await isMaintenanceModeEnabled()) {
+        return false;
+    }
+
     if (panelRefreshPromise) {
         return panelRefreshPromise;
     }
@@ -110,6 +131,11 @@ function attachPanelBotEvents(client) {
 
     client.on('interactionCreate', async interaction => {
         try {
+            if (await isMaintenanceModeEnabled()) {
+                await replyMaintenanceNotice(interaction);
+                return;
+            }
+
             if (interaction.isButton()) {
                 const handler = client.panelButtons.get(interaction.customId)
                     || client.panelButtons.find(item => interaction.customId.startsWith(item.customId));
@@ -219,6 +245,10 @@ async function initializePanelBot() {
     const botToken = getBotToken();
     if (!botToken) return null;
 
+    if (await isMaintenanceModeEnabled()) {
+        return null;
+    }
+
     if (panelBotLoginPromise) {
         return panelBotLoginPromise;
     }
@@ -251,6 +281,14 @@ async function initializePanelBot() {
     return panelBotLoginPromise;
 }
 
+function shutdownPanelBot() {
+    if (!panelBotClient && !panelBotInitStarted && !panelBotLoginPromise) {
+        return;
+    }
+
+    resetPanelBotState(true);
+}
+
 function isPanelBotConfigured() {
     return Boolean(getBotToken());
 }
@@ -260,6 +298,10 @@ function isPanelBotReady() {
 }
 
 async function postPanelToChannel(channelId) {
+    if (await isMaintenanceModeEnabled()) {
+        throw new Error('PANEL_MAINTENANCE_ENABLED');
+    }
+
     if (!isPanelBotReady()) {
         await initializePanelBot().catch(() => null);
         const becameReady = await waitForPanelBotReady();
@@ -285,5 +327,6 @@ module.exports = {
     initializePanelBot,
     isPanelBotConfigured,
     isPanelBotReady,
+    shutdownPanelBot,
     postPanelToChannel
 };
