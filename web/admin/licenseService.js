@@ -2,6 +2,8 @@ const { v4: uuidv4 } = require('uuid');
 const pool = require('../../db');
 const { formatPreciseDateTime } = require('../../utils/dateTime');
 
+const LIFETIME_DAYS_THRESHOLD = 99999;
+
 function escapeXml(value) {
     return String(value ?? '')
         .replace(/&/g, '&amp;')
@@ -15,63 +17,203 @@ function formatDateTime(value) {
     return formatPreciseDateTime(value, '-');
 }
 
+function parseCheckboxFilter(searchParams, name, defaultValue = false) {
+    const values = searchParams.getAll(name);
+    if (values.length === 0) {
+        return defaultValue;
+    }
+
+    if (values.some(value => /^(1|true|yes|on)$/i.test(String(value || '').trim()))) {
+        return true;
+    }
+
+    if (values.some(value => /^(0|false|no|off)$/i.test(String(value || '').trim()))) {
+        return false;
+    }
+
+    return defaultValue;
+}
+
+function parseDateFilter(searchParams, name) {
+    const rawValue = String(searchParams.get(name) || '').trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(rawValue) ? rawValue : '';
+}
+
+function parsePositiveIntegerFilter(value) {
+    const rawValue = String(value ?? '').trim();
+    if (!rawValue) {
+        return '';
+    }
+
+    const parsed = Number.parseInt(rawValue, 10);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+        return '';
+    }
+
+    return String(parsed);
+}
+
+function normalizeLegacyStatus(rawStatus) {
+    const status = String(rawStatus || '').trim().toLowerCase();
+    const allowed = new Set(['all', 'active', 'expired', 'unused', 'used']);
+    return allowed.has(status) ? status : 'all';
+}
+
+function getStatusSelection(searchParams) {
+    const hasModernStatus = ['status_active', 'status_expired'].some(name => searchParams.has(name));
+    if (hasModernStatus) {
+        return {
+            statusActive: parseCheckboxFilter(searchParams, 'status_active', true),
+            statusExpired: parseCheckboxFilter(searchParams, 'status_expired', true),
+            legacyStatus: 'all'
+        };
+    }
+
+    const legacyStatus = normalizeLegacyStatus(searchParams.get('status'));
+    switch (legacyStatus) {
+    case 'active':
+        return { statusActive: true, statusExpired: false, legacyStatus };
+    case 'expired':
+        return { statusActive: false, statusExpired: true, legacyStatus };
+    case 'unused':
+        return { statusActive: false, statusExpired: false, legacyStatus };
+    case 'used':
+        return { statusActive: true, statusExpired: true, legacyStatus };
+    default:
+        return { statusActive: true, statusExpired: true, legacyStatus: 'all' };
+    }
+}
+
+function classifyLicenseRow(row, now = Date.now()) {
+    const isUsed = Boolean(row.is_used);
+    const expiryTime = row.expiry_date ? new Date(row.expiry_date).getTime() : null;
+
+    if (!isUsed) {
+        return 'unused';
+    }
+
+    if (expiryTime !== null && expiryTime <= now) {
+        return 'expired';
+    }
+
+    return 'active';
+}
+
 function getLicenseStatusLabel(row) {
-    const now = Date.now();
-    const expiry = row.expiry_date ? new Date(row.expiry_date).getTime() : null;
-
-    if (!row.is_used) {
+    switch (classifyLicenseRow(row)) {
+    case 'expired':
+        return '만료됨';
+    case 'unused':
         return '미사용';
+    default:
+        return '활성';
     }
-
-    if (expiry && expiry > now) {
-        return '사용 중';
-    }
-
-    return '만료';
 }
 
 function buildLicenseStats(licenseRows) {
-    const now = Date.now();
-    const used = licenseRows.filter(row => Boolean(row.is_used)).length;
-    const unused = licenseRows.length - used;
-    const active = licenseRows.filter(row => row.expiry_date && new Date(row.expiry_date).getTime() > now).length;
+    const counts = licenseRows.reduce((accumulator, row) => {
+        const status = classifyLicenseRow(row);
+
+        accumulator.total += 1;
+        accumulator[status] += 1;
+        return accumulator;
+    }, {
+        total: 0,
+        active: 0,
+        expired: 0,
+        unused: 0
+    });
 
     return [
-        { label: 'total', value: licenseRows.length, sub: '조회된 키' },
-        { label: 'unused', value: unused, sub: '미사용' },
-        { label: 'used', value: used, sub: '사용 중' },
-        { label: 'active', value: active, sub: '유효' }
+        { label: '전체', value: counts.total, sub: '조회된 라이센스' },
+        { label: '활성', value: counts.active, sub: '현재 유효한 키' },
+        { label: '만료됨', value: counts.expired, sub: '만료된 키' },
+        { label: '미사용', value: counts.unused, sub: '아직 적용되지 않음' }
     ];
 }
 
 function getLicenseFilters(searchParams) {
     const q = String(searchParams.get('q') || '').trim();
-    const rawStatus = String(searchParams.get('status') || 'all').trim().toLowerCase();
-    const allowed = new Set(['all', 'unused', 'used', 'active', 'expired']);
-    const status = allowed.has(rawStatus) ? rawStatus : 'all';
-    return { q, status };
+    const durationEnabled = parseCheckboxFilter(searchParams, 'duration_enabled', true);
+    const durationPermanentOnly = parseCheckboxFilter(searchParams, 'duration_permanent_only', false);
+    const durationDays = parsePositiveIntegerFilter(searchParams.get('duration_days'));
+    const expiryEnabled = parseCheckboxFilter(searchParams, 'expiry_enabled', true);
+    const expiryDate = parseDateFilter(searchParams, 'expiry_date');
+    const createdEnabled = parseCheckboxFilter(searchParams, 'created_enabled', true);
+    const createdDate = parseDateFilter(searchParams, 'created_date');
+    const statusSelection = getStatusSelection(searchParams);
+
+    return {
+        q,
+        durationEnabled,
+        durationPermanentOnly,
+        durationDays,
+        expiryEnabled,
+        expiryDate,
+        createdEnabled,
+        createdDate,
+        statusActive: statusSelection.statusActive,
+        statusExpired: statusSelection.statusExpired,
+        queryString: searchParams.toString(),
+        legacyStatus: statusSelection.legacyStatus,
+        status: statusSelection.legacyStatus
+    };
+}
+
+function appendBooleanSearchParam(params, name, value) {
+    if (typeof value !== 'boolean') {
+        return;
+    }
+
+    params.set(name, value ? '1' : '0');
+}
+
+function buildLicenseSearchParams(filters = {}) {
+    if (filters.queryString) {
+        return new URLSearchParams(String(filters.queryString).replace(/^\?/, ''));
+    }
+
+    const params = new URLSearchParams();
+
+    if (filters.q) {
+        params.set('q', String(filters.q));
+    }
+
+    appendBooleanSearchParam(params, 'duration_enabled', filters.durationEnabled);
+    appendBooleanSearchParam(params, 'duration_permanent_only', filters.durationPermanentOnly);
+
+    if (typeof filters.durationDays === 'string' && filters.durationDays) {
+        params.set('duration_days', filters.durationDays);
+    }
+
+    appendBooleanSearchParam(params, 'expiry_enabled', filters.expiryEnabled);
+    if (filters.expiryDate) {
+        params.set('expiry_date', filters.expiryDate);
+    }
+
+    appendBooleanSearchParam(params, 'status_active', filters.statusActive);
+    appendBooleanSearchParam(params, 'status_expired', filters.statusExpired);
+
+    appendBooleanSearchParam(params, 'created_enabled', filters.createdEnabled);
+    if (filters.createdDate) {
+        params.set('created_date', filters.createdDate);
+    }
+
+    if (filters.status && filters.status !== 'all') {
+        params.set('status', String(filters.status));
+    }
+
+    return params;
 }
 
 function buildLicensePageUrl(filters = {}) {
-    const url = new URL('http://localhost/admin/licenses');
-    if (filters.q) {
-        url.searchParams.set('q', filters.q);
-    }
-    if (filters.status && filters.status !== 'all') {
-        url.searchParams.set('status', filters.status);
-    }
-    return `${url.pathname}${url.search}`;
+    const queryString = buildLicenseSearchParams(filters).toString();
+    return queryString ? `/admin/licenses?${queryString}` : '/admin/licenses';
 }
 
 function buildLicenseExportUrl(filters = {}) {
-    const url = new URL('http://localhost/admin/licenses/export.xls');
-    if (filters.q) {
-        url.searchParams.set('q', filters.q);
-    }
-    if (filters.status && filters.status !== 'all') {
-        url.searchParams.set('status', filters.status);
-    }
-    return `${url.pathname}${url.search}`;
+    const queryString = buildLicenseSearchParams(filters).toString();
+    return queryString ? `/admin/licenses/export.xls?${queryString}` : '/admin/licenses/export.xls';
 }
 
 async function fetchRecentLicenses(filters = {}) {
@@ -84,21 +226,37 @@ async function fetchRecentLicenses(filters = {}) {
         params.push(like, like);
     }
 
-    switch (filters.status) {
-    case 'unused':
-        whereClauses.push('is_used = FALSE');
-        break;
-    case 'used':
-        whereClauses.push('is_used = TRUE');
-        break;
-    case 'active':
-        whereClauses.push('is_used = TRUE AND expiry_date IS NOT NULL AND expiry_date > NOW()');
-        break;
-    case 'expired':
-        whereClauses.push('is_used = TRUE AND expiry_date IS NOT NULL AND expiry_date <= NOW()');
-        break;
-    default:
-        break;
+    if (filters.durationEnabled) {
+        if (filters.durationPermanentOnly) {
+            whereClauses.push(`duration_days >= ${LIFETIME_DAYS_THRESHOLD}`);
+        } else if (filters.durationDays) {
+            whereClauses.push('duration_days = ?');
+            params.push(Number.parseInt(filters.durationDays, 10));
+        }
+    }
+
+    if (filters.expiryEnabled && filters.expiryDate) {
+        whereClauses.push('DATE(expiry_date) = ?');
+        params.push(filters.expiryDate);
+    }
+
+    if (filters.createdEnabled && filters.createdDate) {
+        whereClauses.push('DATE(created_at) = ?');
+        params.push(filters.createdDate);
+    }
+
+    const statusClauses = [];
+    if (filters.statusActive) {
+        statusClauses.push('(is_used = TRUE AND expiry_date IS NOT NULL AND expiry_date > NOW())');
+    }
+    if (filters.statusExpired) {
+        statusClauses.push('(is_used = TRUE AND expiry_date IS NOT NULL AND expiry_date <= NOW())');
+    }
+
+    if (statusClauses.length === 1) {
+        whereClauses.push(`(is_used = FALSE OR ${statusClauses[0]})`);
+    } else if (statusClauses.length > 1) {
+        whereClauses.push(`(is_used = FALSE OR (${statusClauses.join(' OR ')}))`);
     }
 
     const whereSql = whereClauses.length ? `WHERE ${whereClauses.join(' AND ')}` : '';
@@ -116,10 +274,10 @@ async function fetchRecentLicenses(filters = {}) {
 
 function createLicenseWorkbook(licenseRows) {
     const rows = [
-        ['키', '기간', '상태', '사용자', '시작', '만료', '생성'],
+        ['라이센스 ID', '기간', '상태', '적용 사용자', '시작일', '만료일', '생성일'],
         ...licenseRows.map(row => [
             row.id,
-            Number(row.duration_days) >= 99999 ? '영구' : `${row.duration_days}일`,
+            Number(row.duration_days) >= LIFETIME_DAYS_THRESHOLD ? '영구' : `${row.duration_days}일`,
             getLicenseStatusLabel(row),
             row.user_id || '',
             formatDateTime(row.start_date),
@@ -161,7 +319,7 @@ async function createLicenses(durationValue, countValue) {
     let durationDays;
 
     if (durationRaw === '영구') {
-        durationDays = 99999;
+        durationDays = LIFETIME_DAYS_THRESHOLD;
     } else {
         durationDays = Number.parseInt(durationRaw, 10);
         if (Number.isNaN(durationDays) || durationDays <= 0) {

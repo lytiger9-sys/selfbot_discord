@@ -8,6 +8,7 @@ const {
     replyMessage,
     sendTemporaryMessage
 } = require('./commandUtils');
+const { getMaintenanceModeEnabled } = require('./maintenanceMode');
 
 function loadRecursive(baseDir, collection) {
     const fullPath = path.join(__dirname, '..', baseDir);
@@ -120,6 +121,12 @@ function attachCommandMessageHandler(client) {
 
         const content = message.content.trim();
         if (!content.startsWith('!')) return;
+
+        const maintenanceEnabled = await getMaintenanceModeEnabled().catch(() => false);
+        if (maintenanceEnabled) {
+            await sendTemporaryMessage(message.channel, '셀프봇 테스트 중입니다', 2000).catch(() => {});
+            return;
+        }
 
         const match = findCommandMatch(client.commands, content);
         if (!match) return;

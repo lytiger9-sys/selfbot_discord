@@ -12,6 +12,10 @@ const {
 } = require('../utils/adminStore');
 const { refreshAdminClient } = require('../utils/adminClientManager');
 const {
+    getMaintenanceModeEnabled,
+    setMaintenanceModeEnabled
+} = require('../utils/maintenanceMode');
+const {
     canFallbackPort,
     getBaseUrl,
     getClientId,
@@ -50,6 +54,7 @@ const {
     renderLayout,
     renderLicensePage,
     renderLoginPage,
+    renderMaintenancePage,
     renderSettingsPage
 } = require('./admin/render');
 
@@ -508,6 +513,19 @@ async function handleRequest(req, res) {
         return;
     }
 
+    if (req.method === 'GET' && url.pathname === '/admin/maintenance') {
+        if (!await requireSession(res, session)) return;
+
+        const maintenanceEnabled = await getMaintenanceModeEnabled().catch(() => false);
+        sendHtml(res, renderMaintenancePage({
+            session,
+            maintenanceEnabled,
+            noticeMessage: url.searchParams.get('notice') || '',
+            errorMessage: url.searchParams.get('error') || ''
+        }));
+        return;
+    }
+
     if (!await requireSession(res, session)) {
         return;
     }
@@ -544,10 +562,13 @@ async function handleRequest(req, res) {
             const form = await parseFormBody(req);
             const result = await createLicenses(form.duration, form.count);
             const label = result.durationDays >= 99999 ? '영구' : `${result.durationDays}일`;
-            const returnPath = buildLicensePageUrl({
-                q: form.return_q,
-                status: form.return_status
-            });
+            const returnQuery = String(form.return_query || '').trim();
+            const returnPath = returnQuery
+                ? `/admin/licenses?${returnQuery.replace(/^\?/, '')}`
+                : buildLicensePageUrl({
+                    q: form.return_q,
+                    status: form.return_status
+                });
             redirect(res, appendFlash(returnPath, 'notice', `${label} 라이센스 ${result.count}개를 생성했습니다.`));
         } catch (error) {
             redirect(res, appendFlash(buildLicensePageUrl(), 'error', mapActionError(error)));
@@ -559,10 +580,13 @@ async function handleRequest(req, res) {
         try {
             const form = await parseFormBody(req);
             await deleteLicenseById(form.license_id);
-            const returnPath = buildLicensePageUrl({
-                q: form.return_q,
-                status: form.return_status
-            });
+            const returnQuery = String(form.return_query || '').trim();
+            const returnPath = returnQuery
+                ? `/admin/licenses?${returnQuery.replace(/^\?/, '')}`
+                : buildLicensePageUrl({
+                    q: form.return_q,
+                    status: form.return_status
+                });
             redirect(res, appendFlash(returnPath, 'notice', `라이센스 ${form.license_id} 를 삭제했습니다.`));
         } catch (error) {
             redirect(res, appendFlash(buildLicensePageUrl(), 'error', mapActionError(error)));
@@ -578,6 +602,25 @@ async function handleRequest(req, res) {
             redirect(res, appendFlash('/admin/settings', 'notice', '토큰을 저장했고 즉시 반영을 시도했습니다.'));
         } catch (error) {
             redirect(res, appendFlash('/admin/settings', 'error', mapActionError(error)));
+        }
+        return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/admin/maintenance') {
+        try {
+            const form = await parseFormBody(req);
+            const enabled = /^(1|true|yes|on)$/i.test(String(form.maintenance_enabled || '').trim());
+            await setMaintenanceModeEnabled(enabled);
+            redirect(
+                res,
+                appendFlash(
+                    '/admin/maintenance',
+                    'notice',
+                    enabled ? '점검모드를 활성화했습니다.' : '점검모드를 해제했습니다.'
+                )
+            );
+        } catch (error) {
+            redirect(res, appendFlash('/admin/maintenance', 'error', mapActionError(error)));
         }
         return;
     }

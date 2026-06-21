@@ -315,6 +315,128 @@ function renderLayout({ title, body, pageClass = '' }) {
     .span-5 { grid-column: span 5; }
     .span-7 { grid-column: span 7; }
     .span-8 { grid-column: span 8; }
+    .span-12 { grid-column: span 12; }
+    .license-create-card {
+      margin-bottom: 16px;
+    }
+    .license-layout {
+      display: grid;
+      grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .license-filter-card {
+      overflow: hidden;
+      color: #f4f4f4;
+      background: linear-gradient(180deg, #171717 0%, #0b0b0b 100%);
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+    .license-filter-card .card-section {
+      display: grid;
+      gap: 16px;
+    }
+    .license-filter-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 4px;
+    }
+    .license-filter-card .card-title {
+      color: #ffffff;
+    }
+    .license-filter-card label {
+      display: block;
+      margin: 0;
+      text-transform: none;
+      letter-spacing: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: inherit;
+    }
+    .license-filter-search,
+    .license-filter-section {
+      display: grid;
+      gap: 10px;
+    }
+    .license-filter-section {
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .license-filter-search input,
+    .license-filter-card input[type="text"],
+    .license-filter-card input[type="number"],
+    .license-filter-card input[type="date"] {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+    }
+    .license-filter-card input::placeholder {
+      color: rgba(255, 255, 255, 0.34);
+    }
+    .license-filter-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .license-filter-section-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: rgba(255, 255, 255, 0.64);
+    }
+    .license-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      font-size: 12px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+    .license-toggle input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #8cf0a2;
+    }
+    .license-option-list {
+      display: grid;
+      gap: 10px;
+    }
+    .license-option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #ffffff;
+    }
+    .license-option input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #b8b8b8;
+      flex: 0 0 auto;
+    }
+    .license-option span {
+      line-height: 1.35;
+    }
+    .license-option.active span { color: #31db7a; }
+    .license-option.suspended span { color: #ff6a6a; }
+    .license-option.extension span { color: #cc89ff; }
+    .license-option.expired span { color: #ffd15c; }
+    .license-date-row {
+      display: grid;
+      gap: 10px;
+    }
+    .license-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .license-list-toolbar {
+      margin-bottom: 16px;
+    }
     .form-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -445,6 +567,7 @@ function renderLayout({ title, body, pageClass = '' }) {
       .app-shell { grid-template-columns: 1fr; }
       .sidebar { position: static; min-height: auto; }
       .span-4, .span-5, .span-7, .span-8, .stat-card { grid-column: span 12; }
+      .license-layout { grid-template-columns: 1fr; }
       .form-grid-3 { grid-template-columns: 1fr; }
     }
     @media (max-width: 720px) {
@@ -468,6 +591,47 @@ function renderLayout({ title, body, pageClass = '' }) {
         event.preventDefault();
       }
     });
+
+    const syncLicenseFilterBodies = () => {
+      document.querySelectorAll('input[data-license-filter-toggle]').forEach((toggle) => {
+        if (!(toggle instanceof HTMLInputElement)) {
+          return;
+        }
+
+        const section = toggle.closest('.license-filter-section');
+        if (!section) {
+          return;
+        }
+
+        const body = section.querySelector('.license-filter-body');
+        if (body) {
+          body.hidden = !toggle.checked;
+        }
+      });
+    };
+
+    document.addEventListener('change', function(event) {
+      const target = event.target;
+      if (!(target instanceof HTMLInputElement)) {
+        return;
+      }
+
+      if (!target.matches('input[data-license-filter-toggle]')) {
+        return;
+      }
+
+      const section = target.closest('.license-filter-section');
+      if (!section) {
+        return;
+      }
+
+      const body = section.querySelector('.license-filter-body');
+      if (body) {
+        body.hidden = !target.checked;
+      }
+    });
+
+    syncLicenseFilterBodies();
   </script>
 </body>
 </html>`;
@@ -517,41 +681,6 @@ function renderLoginPage({ errorMessage = '', noticeMessage = '' } = {}) {
       </div>`;
 
     return renderLayout({ title: 'Discord Login', body, pageClass: 'login-page' });
-}
-
-function buildSidebar(session, activePage) {
-    const items = [];
-
-    if (session.isSuperAdmin) {
-        items.push({ href: '/admin/admins', label: '관리자', suffix: 'ROOT', active: activePage === 'admins' });
-    }
-
-    items.push(
-        { href: '/admin/licenses', label: '라이센스', suffix: 'KEYS', active: activePage === 'licenses' },
-        { href: '/admin/settings', label: '설정', suffix: 'TOKEN', active: activePage === 'settings' }
-    );
-
-    return `
-      <aside class="sidebar">
-        <div class="eyebrow">VC Premium</div>
-        <h2>Control<br/>Panel</h2>
-        <small>${session.isSuperAdmin ? '최고 관리자' : '일반 관리자'}</small>
-        <nav class="sidebar-nav">
-          ${items.map(item => `
-            <a class="sidebar-link ${item.active ? 'active' : ''}" href="${item.href}">
-              <span>${item.label}</span>
-              <span>${item.suffix}</span>
-            </a>
-          `).join('')}
-        </nav>
-        <div class="sidebar-footer">
-          <div>${escapeHtml(session.displayName)}</div>
-          <div>ID ${escapeHtml(session.userId)}</div>
-          <form method="post" action="/admin/logout">
-            <button class="light" type="submit">로그아웃</button>
-          </form>
-        </div>
-      </aside>`;
 }
 
 function renderShell({ session, activePage, title, subtitle = '', statItems = [], content, noticeMessage = '', errorMessage = '' }) {
@@ -659,142 +788,6 @@ function renderAdminPage({ session, adminRows, noticeMessage = '', errorMessage 
     });
 }
 
-function renderLicenseFilterChips(filters) {
-    const entries = [
-        { status: 'all', label: '전체' },
-        { status: 'unused', label: '미사용' },
-        { status: 'used', label: '사용됨' },
-        { status: 'active', label: '활성' },
-        { status: 'expired', label: '만료' }
-    ];
-
-    return `
-      <div class="filter-chips">
-        ${entries.map(entry => `
-          <a class="chip-link ${filters.status === entry.status ? 'active' : ''}"
-             href="${buildLicensePageUrl({ q: filters.q, status: entry.status })}">
-            ${entry.label}
-          </a>
-        `).join('')}
-      </div>`;
-}
-
-function renderLicenseTable(licenseRows, filters) {
-    if (!licenseRows.length) {
-        return '<div class="empty">조건에 맞는 라이센스가 없습니다.</div>';
-    }
-
-    return `
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>키</th>
-              <th>기간</th>
-              <th>상태</th>
-              <th>사용자</th>
-              <th>시작</th>
-              <th>만료</th>
-              <th>생성</th>
-              <th>삭제</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${licenseRows.map(row => `
-              <tr>
-                <td>${escapeHtml(row.id)}</td>
-                <td>${escapeHtml(Number(row.duration_days) >= 99999 ? '영구' : `${row.duration_days}일`)}</td>
-                <td>${escapeHtml(getLicenseStatusLabel(row))}</td>
-                <td>${escapeHtml(row.user_id || '-')}</td>
-                <td>${escapeHtml(formatDateTime(row.start_date))}</td>
-                <td>${escapeHtml(formatDateTime(row.expiry_date))}</td>
-                <td>${escapeHtml(formatDateTime(row.created_at))}</td>
-                <td>
-                  <form method="post" action="/admin/licenses/delete" data-confirm="이 라이센스를 삭제할까요?">
-                    <input type="hidden" name="license_id" value="${escapeHtml(row.id)}" />
-                    <input type="hidden" name="return_q" value="${escapeHtml(filters.q || '')}" />
-                    <input type="hidden" name="return_status" value="${escapeHtml(filters.status || 'all')}" />
-                    <button class="danger" type="submit">삭제</button>
-                  </form>
-                </td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>`;
-}
-
-function renderLicensePage({ session, licenseRows, filters, noticeMessage = '', errorMessage = '' }) {
-    const statItems = buildLicenseStats(licenseRows);
-    const content = `
-      <div class="grid">
-        <section class="card span-4">
-          <div class="card-section">
-            <h2 class="card-title">라이센스 생성</h2>
-            <form method="post" action="/admin/licenses/create">
-              <div class="form-grid">
-                <div>
-                  <label for="license-duration">기간</label>
-                  <input id="license-duration" name="duration" placeholder="30 또는 영구" required />
-                </div>
-                <div>
-                  <label for="license-count">개수</label>
-                  <input id="license-count" name="count" placeholder="5" required />
-                </div>
-              </div>
-              <input type="hidden" name="return_q" value="${escapeHtml(filters.q || '')}" />
-              <input type="hidden" name="return_status" value="${escapeHtml(filters.status || 'all')}" />
-              <div class="actions">
-                <button type="submit">생성</button>
-              </div>
-            </form>
-          </div>
-        </section>
-        <section class="card span-8">
-          <div class="card-section">
-            <div class="toolbar">
-              <h2 class="card-title">라이센스 현황</h2>
-              <a class="button light" href="${buildLicenseExportUrl(filters)}">엑셀 다운로드</a>
-            </div>
-            <form method="get" action="/admin/licenses">
-              <div class="form-grid-3">
-                <div>
-                  <label for="license-query">검색</label>
-                  <input id="license-query" name="q" placeholder="라이센스 키 또는 사용자 ID" value="${escapeHtml(filters.q || '')}" />
-                </div>
-                <div>
-                  <label for="license-status">상태</label>
-                  <select id="license-status" name="status">
-                    <option value="all" ${filters.status === 'all' ? 'selected' : ''}>전체</option>
-                    <option value="unused" ${filters.status === 'unused' ? 'selected' : ''}>미사용</option>
-                    <option value="used" ${filters.status === 'used' ? 'selected' : ''}>사용됨</option>
-                    <option value="active" ${filters.status === 'active' ? 'selected' : ''}>활성</option>
-                    <option value="expired" ${filters.status === 'expired' ? 'selected' : ''}>만료</option>
-                  </select>
-                </div>
-                <button type="submit">검색</button>
-              </div>
-            </form>
-            ${renderLicenseFilterChips(filters)}
-            <div style="margin-top:16px;">
-              ${renderLicenseTable(licenseRows, filters)}
-            </div>
-          </div>
-        </section>
-      </div>`;
-
-    return renderShell({
-        session,
-        activePage: 'licenses',
-        title: '라이센스 관리',
-        subtitle: '검색, 생성, 삭제, 다운로드',
-        statItems,
-        content,
-        noticeMessage,
-        errorMessage
-    });
-}
-
 function renderSettingsPage({ session, currentToken = '', noticeMessage = '', errorMessage = '' }) {
     const hasToken = Boolean(String(currentToken || '').trim());
     const statItems = [
@@ -842,11 +835,278 @@ function renderSettingsPage({ session, currentToken = '', noticeMessage = '', er
     });
 }
 
+function buildSidebar(session, activePage) {
+    const items = [];
+
+    if (session.isSuperAdmin) {
+        items.push({ href: '/admin/admins', label: '관리자', suffix: 'ROOT', active: activePage === 'admins' });
+    }
+
+    items.push(
+        { href: '/admin/licenses', label: '라이센스', suffix: 'KEYS', active: activePage === 'licenses' },
+        { href: '/admin/settings', label: '설정', suffix: 'TOKEN', active: activePage === 'settings' },
+        { href: '/admin/maintenance', label: '점검모드', suffix: 'MODE', active: activePage === 'maintenance' }
+    );
+
+    return `
+      <aside class="sidebar">
+        <div class="eyebrow">VC Premium</div>
+        <h2>Control<br/>Panel</h2>
+        <small>${session.isSuperAdmin ? '최고 관리자' : '일반 관리자'}</small>
+        <nav class="sidebar-nav">
+          ${items.map(item => `
+            <a class="sidebar-link ${item.active ? 'active' : ''}" href="${item.href}">
+              <span>${item.label}</span>
+              <span>${item.suffix}</span>
+            </a>
+          `).join('')}
+        </nav>
+        <div class="sidebar-footer">
+          <div>${escapeHtml(session.displayName)}</div>
+          <div>ID ${escapeHtml(session.userId)}</div>
+          <form method="post" action="/admin/logout">
+            <button class="light" type="submit">로그아웃</button>
+          </form>
+        </div>
+      </aside>`;
+}
+
+function renderLicenseFieldToggle(name, checked) {
+    return `
+      <label class="license-toggle">
+        <input type="hidden" name="${name}" value="0" />
+        <input type="checkbox" name="${name}" value="1" data-license-filter-toggle="true" ${checked ? 'checked' : ''} />
+        <span>적용</span>
+      </label>`;
+}
+
+function renderLicenseFieldGroup(title, toggleName, toggleChecked, bodyHtml) {
+    return `
+      <section class="license-filter-section">
+        <div class="license-filter-section-header">
+          <div class="license-filter-section-title">${escapeHtml(title)}</div>
+          ${renderLicenseFieldToggle(toggleName, toggleChecked)}
+        </div>
+        <div class="license-filter-body" ${toggleChecked ? '' : 'hidden'}>
+          ${bodyHtml}
+        </div>
+      </section>`;
+}
+
+function renderLicenseOption(name, label, checked, tone = '') {
+    return `
+      <label class="license-option ${tone}">
+        <input type="hidden" name="${name}" value="0" />
+        <input type="checkbox" name="${name}" value="1" ${checked ? 'checked' : ''} />
+        <span>${escapeHtml(label)}</span>
+      </label>`;
+}
+
+function renderLicenseTable(licenseRows, filters) {
+    if (!licenseRows.length) {
+        return '<div class="empty">조건에 맞는 라이센스가 없습니다.</div>';
+    }
+
+    const returnQuery = escapeHtml(filters.queryString || '');
+    const returnStatus = escapeHtml(filters.legacyStatus || 'all');
+
+    return `
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>라이센스</th>
+              <th>기간</th>
+              <th>상태</th>
+              <th>적용 사용자</th>
+              <th>시작</th>
+              <th>만료</th>
+              <th>생성</th>
+              <th>삭제</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${licenseRows.map(row => `
+              <tr>
+                <td>${escapeHtml(row.id)}</td>
+                <td>${escapeHtml(Number(row.duration_days) >= 99999 ? '영구' : `${row.duration_days}일`)}</td>
+                <td>${escapeHtml(getLicenseStatusLabel(row))}</td>
+                <td>${escapeHtml(row.user_id || '-')}</td>
+                <td>${escapeHtml(formatDateTime(row.start_date))}</td>
+                <td>${escapeHtml(formatDateTime(row.expiry_date))}</td>
+                <td>${escapeHtml(formatDateTime(row.created_at))}</td>
+                <td>
+                  <form method="post" action="/admin/licenses/delete" data-confirm="이 라이센스를 삭제할까요?">
+                    <input type="hidden" name="license_id" value="${escapeHtml(row.id)}" />
+                    <input type="hidden" name="return_query" value="${returnQuery}" />
+                    <input type="hidden" name="return_q" value="${escapeHtml(filters.q || '')}" />
+                    <input type="hidden" name="return_status" value="${returnStatus}" />
+                    <button class="danger" type="submit">삭제</button>
+                  </form>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>`;
+}
+
+function renderLicensePage({ session, licenseRows, filters, noticeMessage = '', errorMessage = '' }) {
+    const statItems = buildLicenseStats(licenseRows);
+    const durationValue = escapeHtml(filters.durationDays || '');
+    const expiryValue = escapeHtml(filters.expiryDate || '');
+    const createdValue = escapeHtml(filters.createdDate || '');
+
+    const content = `
+      <section class="card license-create-card">
+        <div class="card-section">
+          <h2 class="card-title">라이센스 생성</h2>
+          <form method="post" action="/admin/licenses/create">
+            <div class="form-grid">
+              <div>
+                <label for="license-duration">기간</label>
+                <input id="license-duration" name="duration" placeholder="30 또는 영구" required />
+              </div>
+              <div>
+                <label for="license-count">개수</label>
+                <input id="license-count" name="count" placeholder="5" required />
+              </div>
+            </div>
+            <input type="hidden" name="return_query" value="${escapeHtml(filters.queryString || '')}" />
+            <input type="hidden" name="return_q" value="${escapeHtml(filters.q || '')}" />
+            <input type="hidden" name="return_status" value="${escapeHtml(filters.legacyStatus || 'all')}" />
+            <div class="actions">
+              <button type="submit">생성</button>
+            </div>
+          </form>
+        </div>
+      </section>
+      <div class="license-layout">
+        <section class="card license-filter-card">
+          <div class="card-section">
+            <div class="license-filter-head">
+              <div>
+                <div class="eyebrow">필터 설정</div>
+                <h2 class="card-title">라이센스 검색</h2>
+              </div>
+              <a class="button light" href="${buildLicensePageUrl()}">필터 초기화</a>
+            </div>
+            <form method="get" action="/admin/licenses" class="license-filter-form">
+              <div class="license-filter-search">
+                <label for="license-query">검색</label>
+                <input id="license-query" name="q" type="text" placeholder="라이센스 키 또는 사용자 ID" value="${escapeHtml(filters.q || '')}" />
+              </div>
+
+              ${renderLicenseFieldGroup('기간', 'duration_enabled', filters.durationEnabled, `
+                <div class="license-date-row">
+                  ${renderLicenseOption('duration_permanent_only', '영구 라이센스만', filters.durationPermanentOnly)}
+                  <input id="license-duration-days" name="duration_days" type="number" min="1" step="1" placeholder="일수 입력 (예: 30)" value="${durationValue}" />
+                </div>
+              `)}
+
+              ${renderLicenseFieldGroup('만료일', 'expiry_enabled', filters.expiryEnabled, `
+                <div class="license-date-row">
+                  <input id="license-expiry-date" name="expiry_date" type="date" value="${expiryValue}" />
+                </div>
+              `)}
+
+              <section class="license-filter-section">
+                <div class="license-filter-section-header">
+                  <div class="license-filter-section-title">상태</div>
+                </div>
+                <div class="license-option-list">
+                  ${renderLicenseOption('status_active', '활성', filters.statusActive, 'active')}
+                  ${renderLicenseOption('status_expired', '만료됨', filters.statusExpired, 'expired')}
+                </div>
+              </section>
+
+              ${renderLicenseFieldGroup('생성일', 'created_enabled', filters.createdEnabled, `
+                <div class="license-date-row">
+                  <input id="license-created-date" name="created_date" type="date" value="${createdValue}" />
+                </div>
+              `)}
+
+              <div class="license-actions">
+                <button type="submit">적용</button>
+                <a class="button light" href="${buildLicensePageUrl()}">필터 초기화</a>
+              </div>
+            </form>
+          </div>
+        </section>
+        <section class="card">
+          <div class="card-section">
+            <div class="toolbar license-list-toolbar">
+              <h2 class="card-title">라이센스 현황</h2>
+              <a class="button light" href="${buildLicenseExportUrl(filters)}">엑셀 다운로드</a>
+            </div>
+            ${renderLicenseTable(licenseRows, filters)}
+          </div>
+        </section>
+      </div>`;
+
+    return renderShell({
+        session,
+        activePage: 'licenses',
+        title: '라이센스 관리',
+        subtitle: '검색, 생성, 삭제, 엑셀 다운로드를 한 화면에서 처리합니다.',
+        statItems,
+        content,
+        noticeMessage,
+        errorMessage
+    });
+}
+
+function renderMaintenancePage({ session, maintenanceEnabled = false, noticeMessage = '', errorMessage = '' }) {
+    const statItems = [
+        { label: '상태', value: maintenanceEnabled ? 'ON' : 'OFF', sub: '점검모드 전역 상태' },
+        { label: '응답', value: maintenanceEnabled ? '차단' : '정상', sub: '명령 입력 처리' },
+        { label: '대상', value: 'ALL', sub: '봇 / 셀프봇 공통' },
+        { label: '메시지', value: '고정', sub: '셀프봇 테스트 중입니다' }
+    ];
+
+    const content = `
+      <div class="grid">
+        <section class="card span-7">
+          <div class="card-section">
+            <h2 class="card-title">점검모드 제어</h2>
+            <p class="inline-note">활성화하면 모든 봇과 셀프봇의 <code>!명령어</code> 입력에 대해 <strong>셀프봇 테스트 중입니다</strong> 메시지를 보여주고 실행을 막습니다.</p>
+            <form method="post" action="/admin/maintenance">
+              <input type="hidden" name="maintenance_enabled" value="${maintenanceEnabled ? '0' : '1'}" />
+              <div class="actions">
+                <button type="submit">${maintenanceEnabled ? '점검 해제' : '점검 활성화'}</button>
+              </div>
+            </form>
+          </div>
+        </section>
+        <section class="card span-5">
+          <div class="card-section">
+            <h2 class="card-title">현재 상태</h2>
+            <div class="actions" style="margin-top:12px;">
+              <div class="status-pill">${maintenanceEnabled ? '활성' : '비활성'}</div>
+            </div>
+            <div class="inline-note">상태는 DB에 저장되어 관리자 웹과 모든 클라이언트 메시지 처리 경로에 동시에 반영됩니다.</div>
+          </div>
+        </section>
+      </div>`;
+
+    return renderShell({
+        session,
+        activePage: 'maintenance',
+        title: '점검모드',
+        subtitle: '관리자들이 점검모드를 켜고 끌 수 있습니다.',
+        statItems,
+        content,
+        noticeMessage,
+        errorMessage
+    });
+}
+
 module.exports = {
     renderAdminPage,
     renderLayout,
     renderLicensePage,
     renderLoginPage,
+    renderMaintenancePage,
     renderSettingsPage,
     escapeHtml
 };

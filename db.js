@@ -466,6 +466,14 @@ async function ensureCoreSchema() {
             )
         `);
 
+        await pool.execute(`
+            CREATE TABLE IF NOT EXISTS app_settings (
+                setting_key VARCHAR(64) PRIMARY KEY,
+                setting_value LONGTEXT DEFAULT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            )
+        `);
+
         await normalizeShiftedPartnerAutomationTimes();
 
         schemaEnsured = true;

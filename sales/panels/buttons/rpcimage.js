@@ -2,8 +2,8 @@ const { MessageActionRow, TextInputComponent } = require('discord.js');
 const pool = require('../../../db');
 const { normalizeOptionalText } = require('../../../utils/activitySettings');
 const {
-    formatRichPresenceImageError,
-    prepareRichPresenceImage
+    formatActivityImageError,
+    resolveActivityImageInput
 } = require('../../../utils/activityImageResolver');
 const { RPC_IMAGE_PANEL_TEXT } = require('../../../utils/activityPanelText');
 const { fetchActivityUserSettings, toModalValue } = require('../../../utils/activityUserSettings');
@@ -53,8 +53,8 @@ module.exports = {
             );
 
             const [largeImageUrl, smallImageUrl] = await Promise.all([
-                prepareRichPresenceImage(interaction.client, largeImageSourceUrl),
-                prepareRichPresenceImage(interaction.client, smallImageSourceUrl)
+                resolveActivityImageInput(interaction.client, largeImageSourceUrl),
+                resolveActivityImageInput(interaction.client, smallImageSourceUrl)
             ]);
 
             await pool.execute(
@@ -86,7 +86,7 @@ module.exports = {
                 ephemeral: true
             });
         } catch (error) {
-            const content = formatRichPresenceImageError(error, RPC_IMAGE_PANEL_TEXT);
+            const content = formatActivityImageError(error, RPC_IMAGE_PANEL_TEXT);
 
             if (interaction.replied || interaction.deferred) {
                 await interaction.followUp({

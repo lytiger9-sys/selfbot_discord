@@ -4,7 +4,7 @@ const { sendTemporaryMessage } = require('../../utils/commandUtils');
 
 module.exports = {
     name: '!템플릿 적용',
-    description: '마지막으로 저장한 템플릿을 현재 서버에 적용합니다.\n관리자 권한이 있어야 하며, 역할/카테고리/텍스트 채널 구성이 템플릿 기준으로 바뀝니다.',
+    description: '마지막으로 저장한 템플릿을 현재 서버에 적용합니다.\n관리자 권한이 있어야 하며, 역할/카테고리/텍스트 채널/음성 채널 구성이 템플릿 기준으로 바뀝니다.',
     async execute(message) {
         if (!message.guild) {
             return sendTemporaryMessage(message.channel, '❌ 서버 안에서만 사용할 수 있는 명령어입니다.', 3000);

@@ -1,13 +1,11 @@
-const { RichPresence } = require('discord.js-selfbot-v13');
 const { normalizeOptionalText } = require('./activitySettings');
 
-const STABLE_IMAGE_PREFIXES = ['mp:', 'external/', 'youtube:', 'spotify:', 'twitch:'];
-const STABLE_IMAGE_ID_PATTERN = /^[0-9]{17,19}$/;
 const HTTP_PROTOCOLS = new Set(['http:', 'https:']);
+const LEGACY_STABLE_IMAGE_PREFIXES = ['mp:', 'external/', 'youtube:', 'spotify:', 'twitch:'];
+const STABLE_IMAGE_ID_PATTERN = /^[0-9]{17,19}$/;
+const CHANNEL_MESSAGE_REFERENCE_PATTERN = /^\s*([0-9]{17,20})\s+([0-9]{17,20})\s*$/;
 
-const DEFAULT_APPLICATION_ID = normalizeOptionalText(process.env.CLIENT_ID);
-
-function createImageResolutionError(code, message, cause) {
+function createImageInputError(code, message, cause) {
     const error = new Error(message);
     error.code = code;
 
@@ -18,7 +16,22 @@ function createImageResolutionError(code, message, cause) {
     return error;
 }
 
-function isStableRichPresenceImageReference(value) {
+function isHttpUrl(value) {
+    const text = normalizeOptionalText(value);
+
+    if (!text) {
+        return false;
+    }
+
+    try {
+        const parsed = new URL(text);
+        return HTTP_PROTOCOLS.has(parsed.protocol);
+    } catch (error) {
+        return false;
+    }
+}
+
+function isLegacyStableImageReference(value) {
     const text = normalizeOptionalText(value);
 
     if (!text) {
@@ -29,103 +42,146 @@ function isStableRichPresenceImageReference(value) {
         return true;
     }
 
-    return STABLE_IMAGE_PREFIXES.some(prefix => text.startsWith(prefix));
+    return LEGACY_STABLE_IMAGE_PREFIXES.some(prefix => text.startsWith(prefix));
 }
 
-function isHttpImageUrl(value) {
+function isChannelMessageReference(value) {
     const text = normalizeOptionalText(value);
-
-    if (!text) {
-        return false;
-    }
-
-    try {
-        const url = new URL(text);
-        return HTTP_PROTOCOLS.has(url.protocol);
-    } catch (error) {
-        return false;
-    }
+    return Boolean(text && CHANNEL_MESSAGE_REFERENCE_PATTERN.test(text));
 }
 
-function resolveApplicationId(client, applicationId = DEFAULT_APPLICATION_ID) {
-    const candidate = normalizeOptionalText(applicationId)
-        || normalizeOptionalText(client?.application?.id)
-        || normalizeOptionalText(client?.applicationId);
+function parseChannelMessageReference(value) {
+    const text = normalizeOptionalText(value);
+    const match = text?.match(CHANNEL_MESSAGE_REFERENCE_PATTERN);
 
-    if (!candidate || !STABLE_IMAGE_ID_PATTERN.test(candidate)) {
-        throw createImageResolutionError(
-            'IMAGE_APPLICATION_ID_MISSING',
-            'A valid application id is required to resolve rich presence images.'
-        );
-    }
-
-    return candidate;
-}
-
-async function resolveRichPresenceImage(client, imageValue, applicationId = DEFAULT_APPLICATION_ID) {
-    const value = normalizeOptionalText(imageValue);
-
-    if (!value) {
+    if (!match) {
         return null;
     }
 
-    if (isStableRichPresenceImageReference(value)) {
-        return value;
+    return {
+        channelId: match[1],
+        messageId: match[2]
+    };
+}
+
+function extractMessageImageUrl(message) {
+    if (!message) {
+        return null;
     }
 
-    if (!isHttpImageUrl(value)) {
-        throw createImageResolutionError(
-            'IMAGE_INVALID',
-            'Image values must be an http(s) URL or a stable rich presence asset reference.'
-        );
+    const attachments = Array.from(message.attachments?.values?.() || []);
+    const imageAttachment = attachments.find(attachment => {
+        const contentType = normalizeOptionalText(attachment?.contentType)?.toLowerCase();
+
+        if (contentType?.startsWith('image/')) {
+            return true;
+        }
+
+        const attachmentUrl = normalizeOptionalText(attachment?.url);
+        return isHttpUrl(attachmentUrl);
+    });
+
+    if (imageAttachment?.url) {
+        return normalizeOptionalText(imageAttachment.url);
     }
 
-    if (!client?.token || !client.api) {
-        throw createImageResolutionError(
+    for (const embed of message.embeds || []) {
+        const imageUrl = normalizeOptionalText(embed?.image?.url);
+        if (imageUrl) {
+            return imageUrl;
+        }
+
+        const thumbnailUrl = normalizeOptionalText(embed?.thumbnail?.url);
+        if (thumbnailUrl) {
+            return thumbnailUrl;
+        }
+    }
+
+    const content = normalizeOptionalText(message.content);
+    if (content) {
+        const urlMatch = content.match(/https?:\/\/\S+/i);
+        if (urlMatch) {
+            return urlMatch[0].replace(/[)>.,\]]+$/g, '');
+        }
+    }
+
+    return null;
+}
+
+async function fetchReferencedMessageImageUrl(client, channelId, messageId) {
+    if (!client?.channels?.fetch) {
+        throw createImageInputError(
             'IMAGE_CLIENT_UNAVAILABLE',
-            'The Discord client is not ready to resolve rich presence images.'
+            'The Discord client is not ready to fetch channel messages.'
         );
     }
 
-    const resolvedApplicationId = resolveApplicationId(client, applicationId);
-
-    try {
-        const [asset] = await RichPresence.getExternal(client, resolvedApplicationId, value);
-        const resolvedPath = asset?.external_asset_path;
-
-        if (!resolvedPath) {
-            throw createImageResolutionError(
-                'IMAGE_RESOLUTION_FAILED',
-                'Discord did not return a stable image asset path.'
-            );
-        }
-
-        return resolvedPath;
-    } catch (error) {
-        if (error?.code && String(error.code).startsWith('IMAGE_')) {
-            throw error;
-        }
-
-        throw createImageResolutionError(
-            'IMAGE_RESOLUTION_FAILED',
-            error?.message || 'Failed to resolve rich presence image.',
+    const channel = await client.channels.fetch(channelId).catch(error => {
+        throw createImageInputError(
+            'IMAGE_CHANNEL_NOT_FOUND',
+            'The selected channel could not be fetched.',
             error
         );
+    });
+
+    if (!channel?.messages?.fetch) {
+        throw createImageInputError(
+            'IMAGE_CHANNEL_NOT_TEXT_BASED',
+            'The selected channel does not support message lookup.'
+        );
     }
+
+    const message = await channel.messages.fetch(messageId).catch(error => {
+        throw createImageInputError(
+            'IMAGE_MESSAGE_NOT_FOUND',
+            'The selected message could not be fetched.',
+            error
+        );
+    });
+
+    const imageUrl = extractMessageImageUrl(message);
+    if (!imageUrl) {
+        throw createImageInputError(
+            'IMAGE_MESSAGE_HAS_NO_IMAGE',
+            'The selected message does not contain an image.'
+        );
+    }
+
+    return imageUrl;
 }
 
-async function prepareRichPresenceImage(client, imageValue, applicationId = DEFAULT_APPLICATION_ID) {
-    return resolveRichPresenceImage(client, imageValue, applicationId);
+async function resolveActivityImageInput(client, imageValue) {
+    const text = normalizeOptionalText(imageValue);
+
+    if (!text) {
+        return null;
+    }
+
+    if (isHttpUrl(text) || isLegacyStableImageReference(text)) {
+        return text;
+    }
+
+    const reference = parseChannelMessageReference(text);
+    if (reference) {
+        return fetchReferencedMessageImageUrl(client, reference.channelId, reference.messageId);
+    }
+
+    throw createImageInputError(
+        'IMAGE_INPUT_INVALID',
+        'Image values must be a direct URL or a channel id plus message id.'
+    );
 }
 
-function formatRichPresenceImageError(error, text) {
+function formatActivityImageError(error, text) {
     switch (error?.code) {
-        case 'IMAGE_INVALID':
+        case 'IMAGE_INPUT_INVALID':
             return text.invalidImageUrl;
         case 'IMAGE_CLIENT_UNAVAILABLE':
-        case 'IMAGE_APPLICATION_ID_MISSING':
             return text.imageResolutionUnavailable;
-        case 'IMAGE_RESOLUTION_FAILED':
+        case 'IMAGE_CHANNEL_NOT_FOUND':
+        case 'IMAGE_CHANNEL_NOT_TEXT_BASED':
+        case 'IMAGE_MESSAGE_NOT_FOUND':
+        case 'IMAGE_MESSAGE_HAS_NO_IMAGE':
             return text.imageResolveFailed;
         default:
             return text.saveFailed;
@@ -133,10 +189,11 @@ function formatRichPresenceImageError(error, text) {
 }
 
 module.exports = {
-    DEFAULT_APPLICATION_ID,
-    formatRichPresenceImageError,
-    isStableRichPresenceImageReference,
-    prepareRichPresenceImage,
-    resolveApplicationId,
-    resolveRichPresenceImage
+    extractMessageImageUrl,
+    formatActivityImageError,
+    isChannelMessageReference,
+    isHttpUrl,
+    isLegacyStableImageReference,
+    parseChannelMessageReference,
+    resolveActivityImageInput
 };

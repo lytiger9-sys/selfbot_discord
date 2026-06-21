@@ -2,6 +2,23 @@ const {
     runDiscordAction
 } = require('./commandUtils');
 
+const TEXT_CHANNEL_TYPES = new Set(['GUILD_TEXT', 'GUILD_NEWS']);
+const VOICE_CHANNEL_TYPES = new Set(['GUILD_VOICE', 'GUILD_STAGE_VOICE']);
+
+function getChannelPosition(channel) {
+    return typeof channel.rawPosition === 'number'
+        ? channel.rawPosition
+        : channel.position || 0;
+}
+
+function isTextChannelType(type) {
+    return TEXT_CHANNEL_TYPES.has(type);
+}
+
+function isVoiceChannelType(type) {
+    return VOICE_CHANNEL_TYPES.has(type);
+}
+
 function serializePermissionOverwrites(channel, sourceGuildId) {
     return channel.permissionOverwrites.cache
         .filter(overwrite => overwrite.id === sourceGuildId || overwrite.type === 'role')
@@ -32,10 +49,21 @@ function resolvePermissionOverwrites(overwrites, sourceGuildId, targetGuildId, r
         .filter(Boolean);
 }
 
-function getChannelPosition(channel) {
-    return typeof channel.rawPosition === 'number'
-        ? channel.rawPosition
-        : channel.position || 0;
+function extractTemplateChannels(guild, channelTypes) {
+    return guild.channels.cache
+        .filter(channel => channelTypes.has(channel.type))
+        .sort((left, right) => {
+            const leftParent = left.parent ? getChannelPosition(left.parent) : Number.MAX_SAFE_INTEGER;
+            const rightParent = right.parent ? getChannelPosition(right.parent) : Number.MAX_SAFE_INTEGER;
+
+            if (leftParent !== rightParent) return leftParent - rightParent;
+
+            const leftPosition = getChannelPosition(left);
+            const rightPosition = getChannelPosition(right);
+            if (leftPosition !== rightPosition) return leftPosition - rightPosition;
+
+            return String(left.type).localeCompare(String(right.type));
+        });
 }
 
 function extractTemplateFromGuild(guild) {
@@ -62,43 +90,96 @@ function extractTemplateFromGuild(guild) {
             permissionOverwrites: serializePermissionOverwrites(channel, guild.id)
         }));
 
-    const textChannels = guild.channels.cache
-        .filter(channel => ['GUILD_TEXT', 'GUILD_NEWS'].includes(channel.type))
-        .sort((left, right) => {
-            const leftParent = left.parent ? getChannelPosition(left.parent) : Number.MAX_SAFE_INTEGER;
-            const rightParent = right.parent ? getChannelPosition(right.parent) : Number.MAX_SAFE_INTEGER;
-
-            if (leftParent !== rightParent) return leftParent - rightParent;
-            return getChannelPosition(left) - getChannelPosition(right);
-        })
-        .map(channel => ({
-            sourceId: channel.id,
-            name: channel.name,
-            type: channel.type,
-            topic: channel.topic || '',
-            nsfw: Boolean(channel.nsfw),
-            rateLimitPerUser: channel.rateLimitPerUser || 0,
-            parentSourceId: channel.parentId || null,
-            position: getChannelPosition(channel),
-            permissionOverwrites: serializePermissionOverwrites(channel, guild.id)
-        }));
+    const templateChannels = extractTemplateChannels(
+        guild,
+        new Set([...TEXT_CHANNEL_TYPES, ...VOICE_CHANNEL_TYPES])
+    ).map(channel => ({
+        sourceId: channel.id,
+        name: channel.name,
+        type: channel.type,
+        parentSourceId: channel.parentId || null,
+        position: getChannelPosition(channel),
+        permissionOverwrites: serializePermissionOverwrites(channel, guild.id),
+        ...(isTextChannelType(channel.type)
+            ? {
+                topic: channel.topic || '',
+                nsfw: Boolean(channel.nsfw),
+                rateLimitPerUser: channel.rateLimitPerUser || 0
+            }
+            : {
+                bitrate: typeof channel.bitrate === 'number' ? channel.bitrate : null,
+                userLimit: typeof channel.userLimit === 'number' ? channel.userLimit : 0,
+                rtcRegion: channel.rtcRegion ?? null,
+                topic: channel.type === 'GUILD_STAGE_VOICE' ? (channel.topic || '') : ''
+            })
+    }));
 
     return {
         sourceGuildId: guild.id,
         sourceGuildName: guild.name,
         roles,
         categories,
-        textChannels
+        textChannels: templateChannels.filter(channel => isTextChannelType(channel.type)),
+        voiceChannels: templateChannels.filter(channel => isVoiceChannelType(channel.type))
+    };
+}
+
+function getCategoryPositionMap(categories) {
+    return new Map(categories.map(category => [category.sourceId, category.position]));
+}
+
+function createChannelCreationOptions(channelData, template, guildId, roleMap, categoryMap) {
+    const baseOptions = {
+        type: channelData.type,
+        position: channelData.position,
+        parent: channelData.parentSourceId ? categoryMap.get(channelData.parentSourceId) : undefined,
+        permissionOverwrites: resolvePermissionOverwrites(
+            channelData.permissionOverwrites,
+            template.sourceGuildId,
+            guildId,
+            roleMap
+        ),
+        reason: 'Applying saved server template'
+    };
+
+    if (isTextChannelType(channelData.type)) {
+        return {
+            ...baseOptions,
+            topic: channelData.topic || undefined,
+            nsfw: channelData.nsfw,
+            rateLimitPerUser: channelData.rateLimitPerUser
+        };
+    }
+
+    return {
+        ...baseOptions,
+        topic: channelData.type === 'GUILD_STAGE_VOICE' ? (channelData.topic || undefined) : undefined,
+        bitrate: typeof channelData.bitrate === 'number' ? channelData.bitrate : undefined,
+        userLimit: typeof channelData.userLimit === 'number' ? channelData.userLimit : undefined,
+        rtcRegion: channelData.rtcRegion ?? undefined
     };
 }
 
 async function applyTemplateToGuild(guild, template) {
     const removableChannels = guild.channels.cache
-        .filter(channel => ['GUILD_TEXT', 'GUILD_NEWS', 'GUILD_CATEGORY'].includes(channel.type))
+        .filter(channel => [
+            'GUILD_TEXT',
+            'GUILD_NEWS',
+            'GUILD_VOICE',
+            'GUILD_STAGE_VOICE'
+        ].includes(channel.type))
+        .sort((left, right) => getChannelPosition(right) - getChannelPosition(left));
+
+    const removableCategories = guild.channels.cache
+        .filter(channel => channel.type === 'GUILD_CATEGORY')
         .sort((left, right) => getChannelPosition(right) - getChannelPosition(left));
 
     for (const channel of removableChannels.values()) {
         await runDiscordAction(() => channel.delete('Applying saved server template').catch(() => null));
+    }
+
+    for (const category of removableCategories.values()) {
+        await runDiscordAction(() => category.delete('Applying saved server template').catch(() => null));
     }
 
     const removableRoles = guild.roles.cache
@@ -111,7 +192,7 @@ async function applyTemplateToGuild(guild, template) {
 
     const roleMap = new Map();
 
-    for (const roleData of template.roles) {
+    for (const roleData of template.roles || []) {
         const createdRole = await runDiscordAction(() => guild.roles.create({
             name: roleData.name,
             color: roleData.color,
@@ -124,7 +205,7 @@ async function applyTemplateToGuild(guild, template) {
         roleMap.set(roleData.sourceId, createdRole.id);
     }
 
-    const rolePositions = template.roles
+    const rolePositions = (template.roles || [])
         .map(roleData => ({
             role: roleMap.get(roleData.sourceId),
             position: roleData.position
@@ -137,7 +218,7 @@ async function applyTemplateToGuild(guild, template) {
 
     const categoryMap = new Map();
 
-    for (const categoryData of template.categories) {
+    for (const categoryData of template.categories || []) {
         const createdCategory = await runDiscordAction(() => guild.channels.create(categoryData.name, {
             type: 'GUILD_CATEGORY',
             position: categoryData.position,
@@ -153,22 +234,34 @@ async function applyTemplateToGuild(guild, template) {
         categoryMap.set(categoryData.sourceId, createdCategory.id);
     }
 
-    for (const channelData of template.textChannels) {
-        await runDiscordAction(() => guild.channels.create(channelData.name, {
-            type: channelData.type,
-            topic: channelData.topic || undefined,
-            nsfw: channelData.nsfw,
-            rateLimitPerUser: channelData.rateLimitPerUser,
-            parent: channelData.parentSourceId ? categoryMap.get(channelData.parentSourceId) : undefined,
-            position: channelData.position,
-            permissionOverwrites: resolvePermissionOverwrites(
-                channelData.permissionOverwrites,
-                template.sourceGuildId,
-                guild.id,
-                roleMap
-            ),
-            reason: 'Applying saved server template'
-        }));
+    const categoryPositionMap = getCategoryPositionMap(template.categories || []);
+    const templateChannels = [
+        ...(template.textChannels || []).map((channelData, index) => ({ ...channelData, __kind: 'text', __index: index })),
+        ...(template.voiceChannels || []).map((channelData, index) => ({ ...channelData, __kind: 'voice', __index: index }))
+    ].sort((left, right) => {
+        const leftParent = left.parentSourceId
+            ? categoryPositionMap.get(left.parentSourceId) ?? Number.MAX_SAFE_INTEGER
+            : Number.MAX_SAFE_INTEGER;
+        const rightParent = right.parentSourceId
+            ? categoryPositionMap.get(right.parentSourceId) ?? Number.MAX_SAFE_INTEGER
+            : Number.MAX_SAFE_INTEGER;
+
+        if (leftParent !== rightParent) return leftParent - rightParent;
+
+        if (left.position !== right.position) return left.position - right.position;
+
+        if (left.__kind !== right.__kind) {
+            return left.__kind === 'text' ? -1 : 1;
+        }
+
+        return left.__index - right.__index;
+    });
+
+    for (const channelData of templateChannels) {
+        await runDiscordAction(() => guild.channels.create(
+            channelData.name,
+            createChannelCreationOptions(channelData, template, guild.id, roleMap, categoryMap)
+        ));
     }
 }
 
