@@ -268,14 +268,15 @@ function buildCommandDetailLines(command) {
 }
 
 function buildSummarySections(commands, userId) {
-    return getSortedGroupEntries(commands, userId).map(entry => ({
-        label: entry.definition.label,
-        lines: [
-            `설명: ${entry.definition.summary}`,
-            `명령 수: ${entry.commands.length}개`,
-            `자세히: \`!도움말 ${entry.definition.label}\``
-        ]
-    }));
+    const labels = getSortedGroupEntries(commands, userId)
+        .map(entry => entry.definition.label);
+
+    return [{
+        label: '분야',
+        lines: labels.length > 0
+            ? labels.map(label => `• ${label}`)
+            : ['표시할 분야가 없습니다.']
+    }];
 }
 
 function buildDetailedSectionsForGroup(commands, userId, groupKey) {

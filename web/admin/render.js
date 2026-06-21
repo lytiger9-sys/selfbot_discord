@@ -1017,6 +1017,7 @@ function renderLicensePage({ session, licenseRows, filters, noticeMessage = '', 
                 <div class="license-option-list">
                   ${renderLicenseOption('status_active', '활성', filters.statusActive, 'active')}
                   ${renderLicenseOption('status_expired', '만료됨', filters.statusExpired, 'expired')}
+                  ${renderLicenseOption('status_unused', '미사용', filters.statusUnused, 'unused')}
                 </div>
               </section>
 

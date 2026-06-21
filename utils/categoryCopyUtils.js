@@ -13,7 +13,7 @@ function getChannelPosition(channel) {
 }
 
 function serializeCategoryPermissionOverwrites(category) {
-    return category.permissionOverwrites.cache.map(overwrite => ({
+    return [...(category.permissionOverwrites?.cache || [])].map(overwrite => ({
         id: overwrite.id,
         type: overwrite.type,
         allow: overwrite.allow.bitfield.toString(),
@@ -35,15 +35,6 @@ async function cloneCategoryChannel(category) {
         permissionOverwrites: serializeCategoryPermissionOverwrites(category),
         reason: 'Cloning category'
     }));
-
-    if (!createdCategory) {
-        return null;
-    }
-
-    await runDiscordAction(() => guild.channels.setPositions([
-        { channel: category.id, position: sourcePosition },
-        { channel: createdCategory.id, position: sourcePosition + 1 }
-    ]).catch(() => null), 200, guild);
 
     return createdCategory;
 }

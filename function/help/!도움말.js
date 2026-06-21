@@ -14,7 +14,7 @@ function getCommandsCollection(message) {
 
 module.exports = {
     name: '!도움말',
-    description: '아무 인자 없이 쓰면 전체 명령어를 보여주고, `분야`는 분야 요약, 실제 분야명은 상세 명령어를 보여줍니다.',
+    description: '아무 인자 없이 쓰면 전체 명령어를 보여주고, `분야`는 분야 이름만, 실제 분야명은 해당 명령어만 보여줍니다.',
     async execute(message, args, rawArgs) {
         const topicInput = String(rawArgs || '').trim();
         const commands = getCommandsCollection(message);
@@ -22,10 +22,10 @@ module.exports = {
         if (!topicInput) {
             const detailedText = buildTextCard({
                 accent: 'HELP',
-                title: '전체 명령어 상세 목록',
-                subtitle: '분야별 요약은 `!도움말 분야`로 확인할 수 있습니다.',
+                title: '전체 명령어',
+                subtitle: '분야 이름은 `!도움말 분야`로 확인할 수 있습니다.',
                 sections: buildAllDetailedSections(commands, message.author.id),
-                footer: '짧은 요약은 `!도움말 분야`'
+                footer: '짧은 목록은 `!도움말 분야`'
             });
 
             for (const chunk of splitDiscordMessage(detailedText)) {
@@ -38,9 +38,9 @@ module.exports = {
             const summaryText = buildTextCard({
                 accent: 'HELP',
                 title: '명령어 분야',
-                subtitle: '실제 분야명을 적으면 해당 분야의 상세 명령어를 볼 수 있습니다.',
+                subtitle: '실제 분야명을 적으면 해당 분야의 명령어만 볼 수 있습니다.',
                 sections: buildSummarySections(commands, message.author.id),
-                footer: '전체 상세 목록은 `!도움말`'
+                footer: '전체 명령어는 `!도움말`'
             });
 
             for (const chunk of splitDiscordMessage(summaryText)) {
@@ -62,7 +62,7 @@ module.exports = {
         if (topicKey === 'all') {
             const detailedText = buildTextCard({
                 accent: 'HELP',
-                title: '전체 명령어 상세',
+                title: '전체 명령어',
                 subtitle: '분야별로 모두 펼쳐서 보여줍니다. 개별 분야는 `!도움말 실제 분야명`으로 확인할 수 있습니다.',
                 sections: buildAllDetailedSections(commands, message.author.id),
                 footer: '짧은 요약은 `!도움말 분야`'
@@ -77,7 +77,7 @@ module.exports = {
         const detailSections = buildDetailedSectionsForGroup(commands, message.author.id, topicKey);
         const detailText = buildTextCard({
             accent: 'HELP',
-            title: `${getHelpTopicLabel(topicKey)} 상세`,
+            title: `${getHelpTopicLabel(topicKey)} 명령어`,
             subtitle: `${getHelpTopicLabel(topicKey)} 분야의 명령어 설명입니다.`,
             sections: detailSections,
             footer: '전체 상세 목록은 `!help`'

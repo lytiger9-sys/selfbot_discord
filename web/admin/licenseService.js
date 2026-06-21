@@ -60,11 +60,12 @@ function normalizeLegacyStatus(rawStatus) {
 }
 
 function getStatusSelection(searchParams) {
-    const hasModernStatus = ['status_active', 'status_expired'].some(name => searchParams.has(name));
+    const hasModernStatus = ['status_active', 'status_expired', 'status_unused'].some(name => searchParams.has(name));
     if (hasModernStatus) {
         return {
-            statusActive: parseCheckboxFilter(searchParams, 'status_active', true),
-            statusExpired: parseCheckboxFilter(searchParams, 'status_expired', true),
+            statusActive: parseCheckboxFilter(searchParams, 'status_active', false),
+            statusExpired: parseCheckboxFilter(searchParams, 'status_expired', false),
+            statusUnused: parseCheckboxFilter(searchParams, 'status_unused', false),
             legacyStatus: 'all'
         };
     }
@@ -72,15 +73,15 @@ function getStatusSelection(searchParams) {
     const legacyStatus = normalizeLegacyStatus(searchParams.get('status'));
     switch (legacyStatus) {
     case 'active':
-        return { statusActive: true, statusExpired: false, legacyStatus };
+        return { statusActive: true, statusExpired: false, statusUnused: false, legacyStatus };
     case 'expired':
-        return { statusActive: false, statusExpired: true, legacyStatus };
+        return { statusActive: false, statusExpired: true, statusUnused: false, legacyStatus };
     case 'unused':
-        return { statusActive: false, statusExpired: false, legacyStatus };
+        return { statusActive: false, statusExpired: false, statusUnused: true, legacyStatus };
     case 'used':
-        return { statusActive: true, statusExpired: true, legacyStatus };
+        return { statusActive: true, statusExpired: true, statusUnused: false, legacyStatus };
     default:
-        return { statusActive: true, statusExpired: true, legacyStatus: 'all' };
+        return { statusActive: true, statusExpired: true, statusUnused: true, legacyStatus: 'all' };
     }
 }
 
@@ -154,6 +155,7 @@ function getLicenseFilters(searchParams) {
         createdDate,
         statusActive: statusSelection.statusActive,
         statusExpired: statusSelection.statusExpired,
+        statusUnused: statusSelection.statusUnused,
         queryString: searchParams.toString(),
         legacyStatus: statusSelection.legacyStatus,
         status: statusSelection.legacyStatus
@@ -193,6 +195,7 @@ function buildLicenseSearchParams(filters = {}) {
 
     appendBooleanSearchParam(params, 'status_active', filters.statusActive);
     appendBooleanSearchParam(params, 'status_expired', filters.statusExpired);
+    appendBooleanSearchParam(params, 'status_unused', filters.statusUnused);
 
     appendBooleanSearchParam(params, 'created_enabled', filters.createdEnabled);
     if (filters.createdDate) {
@@ -252,11 +255,14 @@ async function fetchRecentLicenses(filters = {}) {
     if (filters.statusExpired) {
         statusClauses.push('(is_used = TRUE AND expiry_date IS NOT NULL AND expiry_date <= NOW())');
     }
+    if (filters.statusUnused) {
+        statusClauses.push('(is_used = FALSE)');
+    }
 
     if (statusClauses.length === 1) {
-        whereClauses.push(`(is_used = FALSE OR ${statusClauses[0]})`);
+        whereClauses.push(statusClauses[0]);
     } else if (statusClauses.length > 1) {
-        whereClauses.push(`(is_used = FALSE OR (${statusClauses.join(' OR ')}))`);
+        whereClauses.push(`(${statusClauses.join(' OR ')})`);
     }
 
     const whereSql = whereClauses.length ? `WHERE ${whereClauses.join(' AND ')}` : '';
