@@ -1,6 +1,10 @@
 const { MessageActionRow, TextInputComponent } = require('discord.js');
 const pool = require('../../../db');
 const { normalizeOptionalText } = require('../../../utils/activitySettings');
+const {
+    formatRichPresenceImageError,
+    prepareRichPresenceImage
+} = require('../../../utils/activityImageResolver');
 const { STREAMING_IMAGE_PANEL_TEXT } = require('../../../utils/activityPanelText');
 const { fetchActivityUserSettings, toModalValue } = require('../../../utils/activityUserSettings');
 const { refreshLicensedUserPresence } = require('../../../utils/licensedUserManager');
@@ -23,7 +27,7 @@ module.exports = {
                         .setStyle('SHORT')
                         .setPlaceholder(STREAMING_IMAGE_PANEL_TEXT.imagePlaceholder)
                         .setRequired(false)
-                        .setValue(toModalValue(current.streaming_large_image_url))
+                        .setValue(toModalValue(current.streaming_large_image_source_url || current.streaming_large_image_url))
                 ),
                 new MessageActionRow().addComponents(
                     new TextInputComponent()
@@ -32,7 +36,7 @@ module.exports = {
                         .setStyle('SHORT')
                         .setPlaceholder(STREAMING_IMAGE_PANEL_TEXT.imagePlaceholder)
                         .setRequired(false)
-                        .setValue(toModalValue(current.streaming_small_image_url))
+                        .setValue(toModalValue(current.streaming_small_image_source_url || current.streaming_small_image_url))
                 )
             ]
         });
@@ -40,26 +44,62 @@ module.exports = {
         await interaction.showModal(modal);
     },
     async handleModalSubmit(interaction) {
-        const largeImageUrl = normalizeOptionalText(interaction.fields.getTextInputValue('streaming_large_image_url'));
-        const smallImageUrl = normalizeOptionalText(interaction.fields.getTextInputValue('streaming_small_image_url'));
+        try {
+            const largeImageSourceUrl = normalizeOptionalText(
+                interaction.fields.getTextInputValue('streaming_large_image_url')
+            );
+            const smallImageSourceUrl = normalizeOptionalText(
+                interaction.fields.getTextInputValue('streaming_small_image_url')
+            );
 
-        await pool.execute(
-            `INSERT INTO user_settings (
-                user_id,
-                streaming_large_image_url,
-                streaming_small_image_url
-            )
-             VALUES (?, ?, ?)
-             ON DUPLICATE KEY UPDATE
-             streaming_large_image_url = VALUES(streaming_large_image_url),
-             streaming_small_image_url = VALUES(streaming_small_image_url)`,
-            [interaction.user.id, largeImageUrl, smallImageUrl]
-        );
-        await refreshLicensedUserPresence(interaction.user.id).catch(() => {});
+            const [largeImageUrl, smallImageUrl] = await Promise.all([
+                prepareRichPresenceImage(interaction.client, largeImageSourceUrl),
+                prepareRichPresenceImage(interaction.client, smallImageSourceUrl)
+            ]);
 
-        await interaction.reply({
-            content: STREAMING_IMAGE_PANEL_TEXT.saved,
-            ephemeral: true
-        });
+            await pool.execute(
+                `INSERT INTO user_settings (
+                    user_id,
+                    streaming_large_image_source_url,
+                    streaming_large_image_url,
+                    streaming_small_image_source_url,
+                    streaming_small_image_url
+                )
+                 VALUES (?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE
+                 streaming_large_image_source_url = VALUES(streaming_large_image_source_url),
+                 streaming_large_image_url = VALUES(streaming_large_image_url),
+                 streaming_small_image_source_url = VALUES(streaming_small_image_source_url),
+                 streaming_small_image_url = VALUES(streaming_small_image_url)`,
+                [
+                    interaction.user.id,
+                    largeImageSourceUrl,
+                    largeImageUrl,
+                    smallImageSourceUrl,
+                    smallImageUrl
+                ]
+            );
+            await refreshLicensedUserPresence(interaction.user.id).catch(() => {});
+
+            await interaction.reply({
+                content: STREAMING_IMAGE_PANEL_TEXT.saved,
+                ephemeral: true
+            });
+        } catch (error) {
+            const content = formatRichPresenceImageError(error, STREAMING_IMAGE_PANEL_TEXT);
+
+            if (interaction.replied || interaction.deferred) {
+                await interaction.followUp({
+                    content,
+                    ephemeral: true
+                });
+                return;
+            }
+
+            await interaction.reply({
+                content,
+                ephemeral: true
+            });
+        }
     }
 };

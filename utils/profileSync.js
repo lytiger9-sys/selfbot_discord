@@ -5,6 +5,7 @@ const {
     normalizeOptionalInteger,
     normalizeOptionalText
 } = require('./activitySettings');
+const { prepareRichPresenceImage } = require('./activityImageResolver');
 
 const DEFAULT_APPLICATION_ID = /^[0-9]{17,19}$/.test(String(process.env.CLIENT_ID || '').trim())
     ? String(process.env.CLIENT_ID).trim()
@@ -59,15 +60,61 @@ function detectStreamingPlatformLabel(url) {
     return 'Streaming';
 }
 
-function normalizeProfileSettings(row = {}) {
+async function resolveStoredActivityImage(client, ...candidates) {
+    for (const candidate of candidates) {
+        const value = normalizeOptionalText(candidate);
+
+        if (!value) {
+            continue;
+        }
+
+        try {
+            return await prepareRichPresenceImage(client, value);
+        } catch (error) {
+            continue;
+        }
+    }
+
+    return null;
+}
+
+async function normalizeProfileSettings(client, row = {}) {
+    const [
+        streamingLargeImageUrl,
+        streamingSmallImageUrl,
+        rpcLargeImageUrl,
+        rpcSmallImageUrl
+    ] = await Promise.all([
+        resolveStoredActivityImage(
+            client,
+            row.streaming_large_image_url,
+            row.streaming_large_image_source_url
+        ),
+        resolveStoredActivityImage(
+            client,
+            row.streaming_small_image_url,
+            row.streaming_small_image_source_url
+        ),
+        resolveStoredActivityImage(
+            client,
+            row.rpc_large_image_url,
+            row.rpc_large_image_source_url
+        ),
+        resolveStoredActivityImage(
+            client,
+            row.rpc_small_image_url,
+            row.rpc_small_image_source_url
+        )
+    ]);
+
     return {
         streaming: {
             title: normalizeOptionalText(row.streaming_text),
             details: normalizeOptionalText(row.streaming_details),
             url: normalizeOptionalText(row.streaming_url),
             elapsedSeconds: normalizeOptionalInteger(row.streaming_elapsed_seconds),
-            largeImageUrl: normalizeOptionalText(row.streaming_large_image_url),
-            smallImageUrl: normalizeOptionalText(row.streaming_small_image_url),
+            largeImageUrl: streamingLargeImageUrl,
+            smallImageUrl: streamingSmallImageUrl,
             buttons: normalizeStoredButtons(
                 { label: row.streaming_button_label, url: row.streaming_button_url },
                 { label: row.streaming_button_label_2, url: row.streaming_button_url_2 }
@@ -77,8 +124,8 @@ function normalizeProfileSettings(row = {}) {
             title: normalizeOptionalText(row.rpc_text_1 || row.rpc_text),
             details: normalizeOptionalText(row.rpc_details_1),
             elapsedSeconds: normalizeOptionalInteger(row.rpc_elapsed_seconds_1),
-            largeImageUrl: normalizeOptionalText(row.rpc_large_image_url),
-            smallImageUrl: normalizeOptionalText(row.rpc_small_image_url),
+            largeImageUrl: rpcLargeImageUrl,
+            smallImageUrl: rpcSmallImageUrl,
             buttons: normalizeStoredButtons(
                 { label: row.rpc_button_label_1, url: row.rpc_button_url_1 },
                 { label: row.rpc_button_label_2, url: row.rpc_button_url_2 }
@@ -227,6 +274,8 @@ async function applyStoredProfileSettings(client, { force = false } = {}) {
             streaming_button_url,
             streaming_button_label_2,
             streaming_button_url_2,
+            streaming_large_image_source_url,
+            streaming_small_image_source_url,
             streaming_large_image_url,
             streaming_small_image_url,
             rpc_text,
@@ -237,14 +286,16 @@ async function applyStoredProfileSettings(client, { force = false } = {}) {
             rpc_button_url_1,
             rpc_button_label_2,
             rpc_button_url_2,
+            rpc_large_image_source_url,
             rpc_large_image_url,
+            rpc_small_image_source_url,
             rpc_small_image_url
          FROM user_settings
          WHERE user_id = ?`,
         [client.user.id]
     );
 
-    const settings = normalizeProfileSettings(rows[0] || {});
+    const settings = await normalizeProfileSettings(client, rows[0] || {});
     const signature = buildSettingsSignature(settings);
     const lastAppliedAt = clientStateAppliedAt.get(client.user.id) || 0;
     const recentlyApplied = (Date.now() - lastAppliedAt) < PRESENCE_REFRESH_WINDOW_MS;

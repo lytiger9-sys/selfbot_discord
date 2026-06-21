@@ -194,12 +194,16 @@ async function migrateUserSettingsTable() {
     await ensureColumn('user_settings', 'streaming_button_url', 'TEXT DEFAULT NULL');
     await ensureColumn('user_settings', 'streaming_button_label_2', 'VARCHAR(64) DEFAULT NULL');
     await ensureColumn('user_settings', 'streaming_button_url_2', 'TEXT DEFAULT NULL');
+    await ensureColumn('user_settings', 'streaming_large_image_source_url', 'TEXT DEFAULT NULL');
+    await ensureColumn('user_settings', 'streaming_small_image_source_url', 'TEXT DEFAULT NULL');
     await ensureColumn('user_settings', 'streaming_large_image_url', 'TEXT');
     await ensureColumn('user_settings', 'streaming_small_image_url', 'TEXT');
     await ensureColumn('user_settings', 'rpc_details_1', 'TEXT');
     await ensureColumn('user_settings', 'rpc_elapsed_seconds_1', 'INT DEFAULT NULL');
     await ensureColumn('user_settings', 'rpc_button_label_1', 'VARCHAR(64) DEFAULT NULL');
     await ensureColumn('user_settings', 'rpc_button_url_1', 'TEXT DEFAULT NULL');
+    await ensureColumn('user_settings', 'rpc_large_image_source_url', 'TEXT DEFAULT NULL');
+    await ensureColumn('user_settings', 'rpc_small_image_source_url', 'TEXT DEFAULT NULL');
     await ensureColumn('user_settings', 'rpc_large_image_url', 'TEXT');
     await ensureColumn('user_settings', 'rpc_small_image_url', 'TEXT');
     await ensureColumn('user_settings', 'rpc_details_2', 'TEXT');
@@ -249,6 +253,18 @@ async function migrateUserSettingsTable() {
              rpc_small_image_url = COALESCE(rpc_small_image_url, small_image_url)
          WHERE large_image_url IS NOT NULL
             OR small_image_url IS NOT NULL`
+    );
+
+    await pool.execute(
+        `UPDATE user_settings
+         SET streaming_large_image_source_url = COALESCE(streaming_large_image_source_url, streaming_large_image_url, large_image_url),
+             streaming_small_image_source_url = COALESCE(streaming_small_image_source_url, streaming_small_image_url, small_image_url),
+             rpc_large_image_source_url = COALESCE(rpc_large_image_source_url, rpc_large_image_url, large_image_url),
+             rpc_small_image_source_url = COALESCE(rpc_small_image_source_url, rpc_small_image_url, small_image_url)
+         WHERE streaming_large_image_source_url IS NULL
+            OR streaming_small_image_source_url IS NULL
+            OR rpc_large_image_source_url IS NULL
+            OR rpc_small_image_source_url IS NULL`
     );
 
     await pool.execute(
@@ -332,6 +348,8 @@ async function ensureCoreSchema() {
                 streaming_button_url TEXT,
                 streaming_button_label_2 VARCHAR(64) DEFAULT NULL,
                 streaming_button_url_2 TEXT,
+                streaming_large_image_source_url TEXT,
+                streaming_small_image_source_url TEXT,
                 streaming_large_image_url TEXT,
                 streaming_small_image_url TEXT,
                 rpc_text TEXT,
@@ -340,6 +358,8 @@ async function ensureCoreSchema() {
                 rpc_elapsed_seconds_1 INT DEFAULT NULL,
                 rpc_button_label_1 VARCHAR(64) DEFAULT NULL,
                 rpc_button_url_1 TEXT,
+                rpc_large_image_source_url TEXT,
+                rpc_small_image_source_url TEXT,
                 rpc_large_image_url TEXT,
                 rpc_small_image_url TEXT,
                 rpc_text_2 TEXT,

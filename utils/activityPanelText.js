@@ -68,18 +68,26 @@ const RPC_BUTTON_PANEL_TEXT = Object.freeze({
 
 const STREAMING_IMAGE_PANEL_TEXT = Object.freeze({
     modalTitle: '스트리밍 사진 설정',
-    largeImageLabel: '큰 이미지 URL',
-    smallImageLabel: '작은 이미지 URL',
-    imagePlaceholder: 'https://cdn.discordapp.com/... 또는 asset id',
-    saved: '스트리밍 사진 설정을 저장했습니다. 비우면 해당 이미지를 제거합니다.'
+    largeImageLabel: '큰 사진 링크',
+    smallImageLabel: '작은 사진 링크',
+    imagePlaceholder: '이미지 링크 또는 Discord 첨부 링크',
+    saved: '스트리밍 사진 설정을 저장했습니다. 비우면 해당 이미지를 제거합니다.',
+    invalidImageUrl: '이미지 링크가 올바르지 않습니다. http(s) 링크, asset id, mp:, external/ 값을 입력해 주세요.',
+    imageResolveFailed: '이미지를 안정적으로 저장하지 못했습니다. 다시 시도해 주세요.',
+    imageResolutionUnavailable: '이미지 저장을 위해 디스코드 연결이 아직 준비되지 않았습니다.',
+    saveFailed: '스트리밍 사진 설정 저장 중 오류가 발생했습니다.'
 });
 
 const RPC_IMAGE_PANEL_TEXT = Object.freeze({
     modalTitle: 'RPC 사진 설정',
-    largeImageLabel: '큰 사진 URL',
-    smallImageLabel: '작은 사진 URL',
-    imagePlaceholder: 'https://cdn.discordapp.com/... 또는 asset id',
-    saved: 'RPC 사진 설정을 저장했습니다. 비우면 해당 이미지를 제거합니다.'
+    largeImageLabel: '큰 사진 링크',
+    smallImageLabel: '작은 사진 링크',
+    imagePlaceholder: '이미지 링크 또는 Discord 첨부 링크',
+    saved: 'RPC 사진 설정을 저장했습니다. 비우면 해당 이미지를 제거합니다.',
+    invalidImageUrl: '이미지 링크가 올바르지 않습니다. http(s) 링크, asset id, mp:, external/ 값을 입력해 주세요.',
+    imageResolveFailed: '이미지를 안정적으로 저장하지 못했습니다. 다시 시도해 주세요.',
+    imageResolutionUnavailable: '이미지 저장을 위해 디스코드 연결이 아직 준비되지 않았습니다.',
+    saveFailed: 'RPC 사진 설정 저장 중 오류가 발생했습니다.'
 });
 
 const ACTIVITY_PANEL_VALIDATION_TEXT = Object.freeze({
