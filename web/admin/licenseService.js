@@ -60,12 +60,13 @@ function normalizeLegacyStatus(rawStatus) {
 }
 
 function getStatusSelection(searchParams) {
-    const hasModernStatus = ['status_active', 'status_expired', 'status_unused'].some(name => searchParams.has(name));
+    const hasModernStatus = ['status_enabled', 'status_active', 'status_expired', 'status_unused'].some(name => searchParams.has(name));
     if (hasModernStatus) {
         return {
-            statusActive: parseCheckboxFilter(searchParams, 'status_active', false),
-            statusExpired: parseCheckboxFilter(searchParams, 'status_expired', false),
-            statusUnused: parseCheckboxFilter(searchParams, 'status_unused', false),
+            statusEnabled: parseCheckboxFilter(searchParams, 'status_enabled', true),
+            statusActive: parseCheckboxFilter(searchParams, 'status_active', true),
+            statusExpired: parseCheckboxFilter(searchParams, 'status_expired', true),
+            statusUnused: parseCheckboxFilter(searchParams, 'status_unused', true),
             legacyStatus: 'all'
         };
     }
@@ -73,15 +74,15 @@ function getStatusSelection(searchParams) {
     const legacyStatus = normalizeLegacyStatus(searchParams.get('status'));
     switch (legacyStatus) {
     case 'active':
-        return { statusActive: true, statusExpired: false, statusUnused: false, legacyStatus };
+        return { statusEnabled: true, statusActive: true, statusExpired: false, statusUnused: false, legacyStatus };
     case 'expired':
-        return { statusActive: false, statusExpired: true, statusUnused: false, legacyStatus };
+        return { statusEnabled: true, statusActive: false, statusExpired: true, statusUnused: false, legacyStatus };
     case 'unused':
-        return { statusActive: false, statusExpired: false, statusUnused: true, legacyStatus };
+        return { statusEnabled: true, statusActive: false, statusExpired: false, statusUnused: true, legacyStatus };
     case 'used':
-        return { statusActive: true, statusExpired: true, statusUnused: false, legacyStatus };
+        return { statusEnabled: true, statusActive: true, statusExpired: true, statusUnused: false, legacyStatus };
     default:
-        return { statusActive: true, statusExpired: true, statusUnused: true, legacyStatus: 'all' };
+        return { statusEnabled: true, statusActive: true, statusExpired: true, statusUnused: true, legacyStatus: 'all' };
     }
 }
 
@@ -153,6 +154,7 @@ function getLicenseFilters(searchParams) {
         expiryDate,
         createdEnabled,
         createdDate,
+        statusEnabled: statusSelection.statusEnabled,
         statusActive: statusSelection.statusActive,
         statusExpired: statusSelection.statusExpired,
         statusUnused: statusSelection.statusUnused,
@@ -193,6 +195,7 @@ function buildLicenseSearchParams(filters = {}) {
         params.set('expiry_date', filters.expiryDate);
     }
 
+    appendBooleanSearchParam(params, 'status_enabled', filters.statusEnabled);
     appendBooleanSearchParam(params, 'status_active', filters.statusActive);
     appendBooleanSearchParam(params, 'status_expired', filters.statusExpired);
     appendBooleanSearchParam(params, 'status_unused', filters.statusUnused);
@@ -248,21 +251,23 @@ async function fetchRecentLicenses(filters = {}) {
         params.push(filters.createdDate);
     }
 
-    const statusClauses = [];
-    if (filters.statusActive) {
-        statusClauses.push('(is_used = TRUE AND expiry_date IS NOT NULL AND expiry_date > NOW())');
-    }
-    if (filters.statusExpired) {
-        statusClauses.push('(is_used = TRUE AND expiry_date IS NOT NULL AND expiry_date <= NOW())');
-    }
-    if (filters.statusUnused) {
-        statusClauses.push('(is_used = FALSE)');
-    }
+    if (filters.statusEnabled !== false) {
+        const statusClauses = [];
+        if (filters.statusActive) {
+            statusClauses.push('(is_used = TRUE AND expiry_date IS NOT NULL AND expiry_date > NOW())');
+        }
+        if (filters.statusExpired) {
+            statusClauses.push('(is_used = TRUE AND expiry_date IS NOT NULL AND expiry_date <= NOW())');
+        }
+        if (filters.statusUnused) {
+            statusClauses.push('(is_used = FALSE)');
+        }
 
-    if (statusClauses.length === 1) {
-        whereClauses.push(statusClauses[0]);
-    } else if (statusClauses.length > 1) {
-        whereClauses.push(`(${statusClauses.join(' OR ')})`);
+        if (statusClauses.length === 1) {
+            whereClauses.push(statusClauses[0]);
+        } else if (statusClauses.length > 1) {
+            whereClauses.push(`(${statusClauses.join(' OR ')})`);
+        }
     }
 
     const whereSql = whereClauses.length ? `WHERE ${whereClauses.join(' AND ')}` : '';

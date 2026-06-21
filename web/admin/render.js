@@ -989,7 +989,6 @@ function renderLicensePage({ session, licenseRows, filters, noticeMessage = '', 
                 <div class="eyebrow">필터 설정</div>
                 <h2 class="card-title">라이센스 검색</h2>
               </div>
-              <a class="button light" href="${buildLicensePageUrl()}">필터 초기화</a>
             </div>
             <form method="get" action="/admin/licenses" class="license-filter-form">
               <div class="license-filter-search">
@@ -1010,16 +1009,13 @@ function renderLicensePage({ session, licenseRows, filters, noticeMessage = '', 
                 </div>
               `)}
 
-              <section class="license-filter-section">
-                <div class="license-filter-section-header">
-                  <div class="license-filter-section-title">상태</div>
-                </div>
+              ${renderLicenseFieldGroup('상태', 'status_enabled', filters.statusEnabled, `
                 <div class="license-option-list">
                   ${renderLicenseOption('status_active', '활성', filters.statusActive, 'active')}
                   ${renderLicenseOption('status_expired', '만료됨', filters.statusExpired, 'expired')}
                   ${renderLicenseOption('status_unused', '미사용', filters.statusUnused, 'unused')}
                 </div>
-              </section>
+              `)}
 
               ${renderLicenseFieldGroup('생성일', 'created_enabled', filters.createdEnabled, `
                 <div class="license-date-row">
