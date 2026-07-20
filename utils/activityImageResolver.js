@@ -220,8 +220,13 @@ function formatActivityImageError(error, text) {
 }
 
 module.exports = {
+    extractMessageImageUrl,
     fetchReferencedMessageImageUrl,
+    formatActivityImageError,
     isChannelMessageReference,
+    isHttpUrl,
+    isLegacyStableImageReference,
+    parseChannelMessageReference,
     resolveActivityImageInput,
     resolveActivityImageSourceUrl
 };
