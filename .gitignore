@@ -1,5 +1,6 @@
 # Dependencies
 node_modules/
+.agents/
 
 # Environment / secrets
 .env
@@ -27,3 +28,5 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+.aider*
+minimax m3.bat

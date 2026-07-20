@@ -7,8 +7,13 @@ const {
 } = require('./commandUtils');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const CHANNEL_SEND_DELAY_MS = 1500; // 채널당 1.5초 딜레이 - Discord Rate Limit 방지
 const runningUsers = new Set();
 const schedulerIntervals = new WeakMap();
+
+function delay(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
 
 async function getAutomationRow(userId) {
     const [rows] = await pool.execute(
@@ -104,7 +109,14 @@ async function broadcastPartnerMessage(client, userId, { enableAutomation = true
         let successCount = 0;
         let failCount = 0;
 
-        for (const row of channelRows) {
+        for (let i = 0; i < channelRows.length; i++) {
+            const row = channelRows[i];
+
+            // 첫 번째 메시지 외에는 딜레이 후 전송
+            if (i > 0) {
+                await delay(CHANNEL_SEND_DELAY_MS);
+            }
+
             try {
                 const channel = await fetchChannel(client, row.channel_id).catch(() => null);
                 if (!channel || !isTextCommandChannel(channel)) {

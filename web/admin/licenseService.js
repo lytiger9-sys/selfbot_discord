@@ -136,12 +136,12 @@ function buildLicenseStats(licenseRows) {
 
 function getLicenseFilters(searchParams) {
     const q = String(searchParams.get('q') || '').trim();
-    const durationEnabled = parseCheckboxFilter(searchParams, 'duration_enabled', true);
+    const durationEnabled = parseCheckboxFilter(searchParams, 'duration_enabled', false);
     const durationPermanentOnly = parseCheckboxFilter(searchParams, 'duration_permanent_only', false);
     const durationDays = parsePositiveIntegerFilter(searchParams.get('duration_days'));
-    const expiryEnabled = parseCheckboxFilter(searchParams, 'expiry_enabled', true);
+    const expiryEnabled = parseCheckboxFilter(searchParams, 'expiry_enabled', false);
     const expiryDate = parseDateFilter(searchParams, 'expiry_date');
-    const createdEnabled = parseCheckboxFilter(searchParams, 'created_enabled', true);
+    const createdEnabled = parseCheckboxFilter(searchParams, 'created_enabled', false);
     const createdDate = parseDateFilter(searchParams, 'created_date');
     const statusSelection = getStatusSelection(searchParams);
 

@@ -1,5 +1,5 @@
 const { sendTemporaryMessage } = require('../../utils/commandUtils');
-const { cloneCategoryChannel } = require('../../utils/categoryCopyUtils');
+const { cloneCategoryWithChildren } = require('../../utils/categoryCopyUtils');
 
 function normalizeCategoryId(rawValue) {
     const value = String(rawValue || '').trim();
@@ -34,17 +34,23 @@ module.exports = {
         }
 
         try {
-            const createdCategory = await cloneCategoryChannel(category);
-            if (!createdCategory) {
+            const result = await cloneCategoryWithChildren(category);
+            if (!result || !result.category) {
                 return sendTemporaryMessage(message.channel, '카테고리를 복제하지 못했습니다.', 3000);
             }
 
+            const childLines = Array.isArray(result.children) ? result.children : [];
+            const childSummary = childLines.length
+                ? `하위 채널 ${childLines.length}개도 함께 복제했습니다.`
+                : '하위 채널이 없어 카테고리만 복제했습니다.';
+
             await sendTemporaryMessage(
                 message.channel,
-                `✅ 카테고리 \`${category.name}\`을(를) 복제했습니다. 새 카테고리 ID: \`${createdCategory.id}\``,
+                `✅ 카테고리 \`${category.name}\`을(를) 복제했습니다.\n${childSummary}`,
                 3000
             );
         } catch (error) {
+            console.error('[CategoryCopy]', error);
             await sendTemporaryMessage(
                 message.channel,
                 '카테고리 복제 중 오류가 발생했습니다.',

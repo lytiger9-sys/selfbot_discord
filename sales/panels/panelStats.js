@@ -1,5 +1,16 @@
 const pool = require('../../db');
-const { getManagedLicensedUserCount } = require('../../utils/licensedUserManager');
+
+async function resolveBotGuildCount() {
+    const { getPanelBotGuildCount: getCount } = require('./panelBot');
+    if (typeof getCount !== 'function') {
+        return 0;
+    }
+    try {
+        return getCount();
+    } catch (error) {
+        return 0;
+    }
+}
 
 async function getPanelStatsSnapshot() {
     try {
@@ -11,16 +22,20 @@ async function getPanelStatsSnapshot() {
              FROM licenses`
         );
 
+        const botGuildCount = await resolveBotGuildCount();
+
         return {
-            activeSessions: getManagedLicensedUserCount(),
+            botGuildCount,
             activeLicenses: Number(licenseRow?.active_licenses) || 0,
             totalLicenses: Number(licenseRow?.total_licenses) || 0,
             totalUsers: Number(licenseRow?.total_users) || 0,
             updatedAt: new Date()
         };
     } catch (error) {
+        const botGuildCount = await resolveBotGuildCount();
+
         return {
-            activeSessions: getManagedLicensedUserCount(),
+            botGuildCount,
             activeLicenses: 0,
             totalLicenses: 0,
             totalUsers: 0,

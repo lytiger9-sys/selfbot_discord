@@ -297,6 +297,17 @@ function isPanelBotReady() {
     return Boolean(panelBotClient && panelBotReady);
 }
 
+function getPanelBotClient() {
+    return panelBotClient || null;
+}
+
+function getPanelBotGuildCount() {
+    if (!panelBotClient || !panelBotReady) {
+        return 0;
+    }
+    return panelBotClient.guilds.cache.size;
+}
+
 async function postPanelToChannel(channelId) {
     if (await isMaintenanceModeEnabled()) {
         throw new Error('PANEL_MAINTENANCE_ENABLED');
@@ -328,5 +339,7 @@ module.exports = {
     isPanelBotConfigured,
     isPanelBotReady,
     shutdownPanelBot,
-    postPanelToChannel
+    postPanelToChannel,
+    getPanelBotGuildCount,
+    getPanelBotClient
 };

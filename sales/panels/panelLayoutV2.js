@@ -65,10 +65,11 @@ function createGroupBlock(title, description, buttons) {
 }
 
 function createSummaryText(stats) {
+    const botGuildCount = stats.botGuildCount ?? 0;
     return [
         '현재 라이센스 및 인원 현황',
         '',
-        `- 활성 세션: \`${stats.activeSessions}명\``,
+        `- 봇 초대 서버: \`${botGuildCount}개\``,
         `- 활성 라이센스: \`${stats.activeLicenses}/${stats.totalLicenses}\``,
         `- 누적 사용자: \`${stats.totalUsers}명\``,
         `- 최근 갱신: \`${formatDateTime(stats.updatedAt, '기록 없음')}\``

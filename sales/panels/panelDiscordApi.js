@@ -1,7 +1,7 @@
 const fetch = require('node-fetch');
 
 const DISCORD_API_BASE_URL = 'https://discord.com/api/v10';
-const MAX_RATE_LIMIT_RETRIES = 2;
+const MAX_RATE_LIMIT_RETRIES = 5;
 
 function getBotToken() {
     return process.env.BOT_TOKEN || process.env.PANEL_BOT_TOKEN || '';

@@ -1,3 +1,12 @@
+// Discord Rate Limit 방지용 딜레이
+const CHANNEL_CREATE_DELAY_MS = 1000;
+const ROLE_CREATE_DELAY_MS = 500;
+const CATEGORY_CREATE_DELAY_MS = 1000;
+
+function delay(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 const {
     runDiscordAction
 } = require('./commandUtils');
@@ -192,7 +201,9 @@ async function applyTemplateToGuild(guild, template) {
 
     const roleMap = new Map();
 
-    for (const roleData of template.roles || []) {
+    for (let i = 0; i < (template.roles || []).length; i++) {
+        const roleData = template.roles[i];
+        if (i > 0) await delay(ROLE_CREATE_DELAY_MS);
         const createdRole = await runDiscordAction(() => guild.roles.create({
             name: roleData.name,
             color: roleData.color,
@@ -218,7 +229,9 @@ async function applyTemplateToGuild(guild, template) {
 
     const categoryMap = new Map();
 
-    for (const categoryData of template.categories || []) {
+    for (let i = 0; i < (template.categories || []).length; i++) {
+        if (i > 0) await delay(CATEGORY_CREATE_DELAY_MS);
+        const categoryData = template.categories[i];
         const createdCategory = await runDiscordAction(() => guild.channels.create(categoryData.name, {
             type: 'GUILD_CATEGORY',
             position: categoryData.position,
@@ -257,7 +270,9 @@ async function applyTemplateToGuild(guild, template) {
         return left.__index - right.__index;
     });
 
-    for (const channelData of templateChannels) {
+    for (let i = 0; i < templateChannels.length; i++) {
+        if (i > 0) await delay(CHANNEL_CREATE_DELAY_MS);
+        const channelData = templateChannels[i];
         await runDiscordAction(() => guild.channels.create(
             channelData.name,
             createChannelCreationOptions(channelData, template, guild.id, roleMap, categoryMap)

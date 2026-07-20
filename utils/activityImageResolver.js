@@ -158,18 +158,49 @@ async function resolveActivityImageInput(client, imageValue) {
     }
 
     if (isHttpUrl(text) || isLegacyStableImageReference(text)) {
+        // HTTP URL은 그대로 resolved URL로 반환 (source_url도 동일하게 저장)
         return text;
     }
 
     const reference = parseChannelMessageReference(text);
     if (reference) {
-        return fetchReferencedMessageImageUrl(client, reference.channelId, reference.messageId);
+        // 채널 메시지 참조일 경우, resolved URL 대신 채널+메시지 ID를 반환
+        // presence 설정 시 매번 재조회해야 하므로 source URL로 저장
+        // 이미지는 fetchReferencedMessageImageUrl로 실시간 조회가 필요하므로
+        // rpcimage.js에서 별도로 호출
+        return text;
     }
 
     throw createImageInputError(
         'IMAGE_INPUT_INVALID',
         'Image values must be a direct URL or a channel id plus message id.'
     );
+}
+
+/**
+ * 채널 메시지 참조가 설정된 이미지의 실제 URL을 실시간으로 재조회합니다.
+ * presence 설정 시마다 호출되어 만료된 attachment URL을 갱신합니다.
+ */
+async function resolveActivityImageSourceUrl(client, sourceUrl) {
+    const text = normalizeOptionalText(sourceUrl);
+
+    if (!text) {
+        return null;
+    }
+
+    // HTTP URL은 그대로 반환
+    if (isHttpUrl(text) || isLegacyStableImageReference(text)) {
+        return text;
+    }
+
+    // 채널 메시지 참조는 실시간으로 URL 재조회
+    const reference = parseChannelMessageReference(text);
+    if (reference) {
+        return fetchReferencedMessageImageUrl(client, reference.channelId, reference.messageId);
+    }
+
+    // 유효하지 않은 형식
+    return null;
 }
 
 function formatActivityImageError(error, text) {
@@ -189,11 +220,8 @@ function formatActivityImageError(error, text) {
 }
 
 module.exports = {
-    extractMessageImageUrl,
-    formatActivityImageError,
+    fetchReferencedMessageImageUrl,
     isChannelMessageReference,
-    isHttpUrl,
-    isLegacyStableImageReference,
-    parseChannelMessageReference,
-    resolveActivityImageInput
+    resolveActivityImageInput,
+    resolveActivityImageSourceUrl
 };

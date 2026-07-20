@@ -6,6 +6,7 @@ const { startAdminClientManager } = require('./utils/adminClientManager');
 const { ensureAdminBootstrap } = require('./utils/adminStore');
 const { startLicensedUserClientManager } = require('./utils/licensedUserManager');
 const { startAdminWebServer } = require('./web/adminServer');
+const { startBotProfileSync } = require('./utils/botProfile');
 const pool = require('./db');
 
 function describeStartupError(error) {
@@ -62,6 +63,7 @@ async function bootstrap() {
 
     startAdminClientManager();
     startLicensedUserClientManager();
+    startBotProfileSync();
 }
 
 bootstrap().catch(error => {

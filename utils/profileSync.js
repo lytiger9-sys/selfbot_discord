@@ -1,6 +1,11 @@
 const { RichPresence } = require('discord.js-selfbot-v13');
 const pool = require('../db');
 const {
+    resolveActivityImageSourceUrl,
+    isChannelMessageReference
+} = require('./activityImageResolver');
+
+const {
     normalizeButtonPair,
     normalizeOptionalInteger,
     normalizeOptionalText
@@ -192,18 +197,68 @@ function createActivity(client, descriptor) {
     return activity;
 }
 
-function buildActivities(client, settings) {
+async function resolveImageUrls(client, settings) {
+    const [largeImage, smallImage] = await Promise.all([
+        resolveActivityImageSourceUrl(client, settings.largeImageUrl),
+        resolveActivityImageSourceUrl(client, settings.smallImageUrl)
+    ]);
+    return { largeImage, smallImage };
+}
+
+async function buildActivities(client, settings) {
     const descriptors = [];
 
     if (settings.streaming.title && settings.streaming.url) {
-        descriptors.push(buildStreamingDescriptor(settings.streaming, descriptors.length));
+        // 스트리밍 이미지 URL 실시간 조회
+        const { largeImage, smallImage } = await resolveImageUrls(client, settings.streaming);
+        descriptors.push({
+            ...buildStreamingDescriptor(settings.streaming, descriptors.length),
+            largeImageUrl: largeImage || settings.streaming.largeImageUrl,
+            smallImageUrl: smallImage || settings.streaming.smallImageUrl
+        });
     }
 
     if (settings.rpc.title) {
-        descriptors.push(buildRpcDescriptor(settings.rpc, descriptors.length));
+        // RPC 이미지 URL 실시간 조회
+        const { largeImage, smallImage } = await resolveImageUrls(client, settings.rpc);
+        descriptors.push({
+            ...buildRpcDescriptor(settings.rpc, descriptors.length),
+            largeImageUrl: largeImage || settings.rpc.largeImageUrl,
+            smallImageUrl: smallImage || settings.rpc.smallImageUrl
+        });
     }
 
-    return descriptors.map(descriptor => createActivity(client, descriptor));
+    return Promise.all(descriptors.map(descriptor => createActivityAsync(client, descriptor)));
+}
+
+function createActivityAsync(client, descriptor) {
+    const activity = new RichPresence(client)
+        .setName(descriptor.name)
+        .setType(descriptor.type);
+
+    assignActivityIdentity(activity, descriptor.activityId, descriptor.index);
+
+    if (DEFAULT_APPLICATION_ID) {
+        activity.setApplicationId(DEFAULT_APPLICATION_ID);
+    }
+
+    if (descriptor.url) {
+        activity.setURL(descriptor.url);
+    }
+
+    if (descriptor.details) {
+        activity.setDetails(descriptor.details);
+    }
+
+    if (descriptor.state) {
+        activity.setState(descriptor.state);
+    }
+
+    applyElapsedTimestamp(activity, descriptor.elapsedSeconds);
+    applyActivityAssets(activity, descriptor);
+    applyActivityButtons(activity, descriptor.buttons);
+
+    return activity;
 }
 
 function buildSettingsSignature(settings) {
@@ -253,7 +308,7 @@ async function applyStoredProfileSettings(client, { force = false } = {}) {
         return;
     }
 
-    const activities = buildActivities(client, settings);
+    const activities = await buildActivities(client, settings);
 
     if (!activities.length) {
         await Promise.resolve(client.user.setPresence({ activities: [] }));
