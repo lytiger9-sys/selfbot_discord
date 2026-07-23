@@ -116,13 +116,16 @@ async function fetchReferencedMessageImageUrl(client, channelId, messageId) {
         );
     }
 
-    const channel = await client.channels.fetch(channelId).catch(error => {
+    let channel;
+    try {
+        channel = await client.channels.fetch(channelId);
+    } catch (error) {
         throw createImageInputError(
             'IMAGE_CHANNEL_NOT_FOUND',
             'The selected channel could not be fetched.',
             error
         );
-    });
+    }
 
     if (!channel?.messages?.fetch) {
         throw createImageInputError(
@@ -131,13 +134,16 @@ async function fetchReferencedMessageImageUrl(client, channelId, messageId) {
         );
     }
 
-    const message = await channel.messages.fetch(messageId).catch(error => {
+    let message;
+    try {
+        message = await channel.messages.fetch(messageId);
+    } catch (error) {
         throw createImageInputError(
             'IMAGE_MESSAGE_NOT_FOUND',
             'The selected message could not be fetched.',
             error
         );
-    });
+    }
 
     const imageUrl = extractMessageImageUrl(message);
     if (!imageUrl) {
