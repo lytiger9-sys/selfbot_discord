@@ -8,6 +8,8 @@ const {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CHANNEL_SEND_DELAY_MS = 1500; // 채널당 1.5초 딜레이 - Discord Rate Limit 방지
+const BATCH_SIZE = 10; // 한 번에 보내는 채널 수
+const BATCH_INTERVAL_MS = 5 * 60 * 1000; // 배치 간 5분 딜레이
 const runningUsers = new Set();
 const schedulerIntervals = new WeakMap();
 
@@ -109,25 +111,42 @@ async function broadcastPartnerMessage(client, userId, { enableAutomation = true
         let successCount = 0;
         let failCount = 0;
 
-        for (let i = 0; i < channelRows.length; i++) {
-            const row = channelRows[i];
-
-            // 첫 번째 메시지 외에는 딜레이 후 전송
-            if (i > 0) {
-                await delay(CHANNEL_SEND_DELAY_MS);
+        // 배치 단위로 전송 (첫 번째 배치 시작 시 전송 시간 기록)
+        let timestampRecorded = false;
+        for (let batchStart = 0; batchStart < channelRows.length; batchStart += BATCH_SIZE) {
+            // 첫 번째 배치 시작 시 전송 시간 기록
+            if (!timestampRecorded) {
+                await markAutomationSent(userId, enableAutomation);
+                timestampRecorded = true;
             }
 
-            try {
-                const channel = await fetchChannel(client, row.channel_id).catch(() => null);
-                if (!channel || !isTextCommandChannel(channel)) {
-                    failCount += 1;
-                    continue;
+            const batch = channelRows.slice(batchStart, batchStart + BATCH_SIZE);
+
+            for (let i = 0; i < batch.length; i++) {
+                const row = batch[i];
+
+                // 첫 번째 메시지 외에는 딜레이 후 전송
+                if (i > 0) {
+                    await delay(CHANNEL_SEND_DELAY_MS);
                 }
 
-                await sendMessage(channel, partnerMessage);
-                successCount += 1;
-            } catch (error) {
-                failCount += 1;
+                try {
+                    const channel = await fetchChannel(client, row.channel_id).catch(() => null);
+                    if (!channel || !isTextCommandChannel(channel)) {
+                        failCount += 1;
+                        continue;
+                    }
+
+                    await sendMessage(channel, partnerMessage);
+                    successCount += 1;
+                } catch (error) {
+                    failCount += 1;
+                }
+            }
+
+            // 마지막 배치가 아니면 5분 대기
+            if (batchStart + BATCH_SIZE < channelRows.length) {
+                await delay(BATCH_INTERVAL_MS);
             }
         }
 
@@ -140,7 +159,7 @@ async function broadcastPartnerMessage(client, userId, { enableAutomation = true
             };
         }
 
-        const updatedAutomation = await markAutomationSent(userId, enableAutomation);
+        const updatedAutomation = await getAutomationRow(userId);
 
         return {
             ok: true,

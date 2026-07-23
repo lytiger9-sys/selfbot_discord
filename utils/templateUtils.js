@@ -2,6 +2,9 @@
 const CHANNEL_CREATE_DELAY_MS = 1000;
 const ROLE_CREATE_DELAY_MS = 500;
 const CATEGORY_CREATE_DELAY_MS = 1000;
+const CHANNEL_DELETE_DELAY_MS = 300;
+const ROLE_DELETE_DELAY_MS = 300;
+const CATEGORY_DELETE_DELAY_MS = 300;
 
 function delay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
@@ -183,20 +186,23 @@ async function applyTemplateToGuild(guild, template) {
         .filter(channel => channel.type === 'GUILD_CATEGORY')
         .sort((left, right) => getChannelPosition(right) - getChannelPosition(left));
 
-    for (const channel of removableChannels.values()) {
-        await runDiscordAction(() => channel.delete('Applying saved server template').catch(() => null));
+    for (let i = 0; i < removableChannels.length; i++) {
+        if (i > 0) await delay(CHANNEL_DELETE_DELAY_MS);
+        await runDiscordAction(() => removableChannels[i].delete('Applying saved server template').catch(() => null));
     }
 
-    for (const category of removableCategories.values()) {
-        await runDiscordAction(() => category.delete('Applying saved server template').catch(() => null));
+    for (let i = 0; i < removableCategories.length; i++) {
+        if (i > 0) await delay(CATEGORY_DELETE_DELAY_MS);
+        await runDiscordAction(() => removableCategories[i].delete('Applying saved server template').catch(() => null));
     }
 
     const removableRoles = guild.roles.cache
         .filter(role => role.id !== guild.id && !role.managed)
         .sort((left, right) => left.position - right.position);
 
-    for (const role of removableRoles.values()) {
-        await runDiscordAction(() => role.delete('Applying saved server template').catch(() => null));
+    for (let i = 0; i < removableRoles.length; i++) {
+        if (i > 0) await delay(ROLE_DELETE_DELAY_MS);
+        await runDiscordAction(() => removableRoles[i].delete('Applying saved server template').catch(() => null));
     }
 
     const roleMap = new Map();

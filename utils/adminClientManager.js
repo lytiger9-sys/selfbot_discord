@@ -17,10 +17,6 @@ const {
     startProfileSync,
     stopProfileSync
 } = require('./profileSync');
-const {
-    startGuildDmBlockScheduler,
-    stopGuildDmBlockScheduler
-} = require('./guildDmBlocker');
 
 const managedClients = new Map();
 const retryAfterMap = new Map();
@@ -53,7 +49,6 @@ async function stopAdminClient(userId, { backoffMs = 0 } = {}) {
     try {
         stopPartnerAutomationScheduler(entry.client);
         stopProfileSync(entry.client);
-        stopGuildDmBlockScheduler(entry.client);
         entry.client.removeAllListeners();
         entry.client.destroy();
     } catch (error) {
@@ -109,7 +104,6 @@ async function startAdminClient(row) {
         console.log(`[${label}] ${client.user.tag} 관리자 클라이언트 연결됨 (${client.commands.size} commands)`);
         startPartnerAutomationScheduler(client);
         startProfileSync(client);
-        startGuildDmBlockScheduler(client);
     });
 
     client.on('error', error => {
