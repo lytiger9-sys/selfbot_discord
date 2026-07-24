@@ -190,6 +190,7 @@ async function migrateUserSettingsTable() {
     await ensureColumn('user_settings', 'streaming_details', 'TEXT');
     await ensureColumn('user_settings', 'streaming_url', 'TEXT DEFAULT NULL');
     await ensureColumn('user_settings', 'streaming_elapsed_seconds', 'INT DEFAULT NULL');
+    await ensureColumn('user_settings', 'streaming_started_at', 'DATETIME DEFAULT NULL');
     await ensureColumn('user_settings', 'streaming_button_label', 'VARCHAR(64) DEFAULT NULL');
     await ensureColumn('user_settings', 'streaming_button_url', 'TEXT DEFAULT NULL');
     await ensureColumn('user_settings', 'streaming_button_label_2', 'VARCHAR(64) DEFAULT NULL');
@@ -200,6 +201,7 @@ async function migrateUserSettingsTable() {
     await ensureColumn('user_settings', 'streaming_small_image_url', 'TEXT');
     await ensureColumn('user_settings', 'rpc_details_1', 'TEXT');
     await ensureColumn('user_settings', 'rpc_elapsed_seconds_1', 'INT DEFAULT NULL');
+    await ensureColumn('user_settings', 'rpc_started_at_1', 'DATETIME DEFAULT NULL');
     await ensureColumn('user_settings', 'rpc_button_label_1', 'VARCHAR(64) DEFAULT NULL');
     await ensureColumn('user_settings', 'rpc_button_url_1', 'TEXT DEFAULT NULL');
     await ensureColumn('user_settings', 'rpc_large_image_source_url', 'TEXT DEFAULT NULL');
@@ -224,6 +226,20 @@ async function migrateUserSettingsTable() {
              WHERE rpc_text IS NOT NULL`
         );
     }
+
+    await pool.execute(
+        `UPDATE user_settings
+         SET streaming_started_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL streaming_elapsed_seconds SECOND)
+         WHERE streaming_started_at IS NULL
+           AND streaming_elapsed_seconds IS NOT NULL`
+    );
+
+    await pool.execute(
+        `UPDATE user_settings
+         SET rpc_started_at_1 = DATE_SUB(UTC_TIMESTAMP(), INTERVAL rpc_elapsed_seconds_1 SECOND)
+         WHERE rpc_started_at_1 IS NULL
+           AND rpc_elapsed_seconds_1 IS NOT NULL`
+    );
 
     await pool.execute(
         `UPDATE user_settings
@@ -339,6 +355,7 @@ async function ensureCoreSchema() {
                 streaming_details TEXT,
                 streaming_url TEXT,
                 streaming_elapsed_seconds INT DEFAULT NULL,
+                streaming_started_at DATETIME DEFAULT NULL,
                 streaming_button_label VARCHAR(64) DEFAULT NULL,
                 streaming_button_url TEXT,
                 streaming_button_label_2 VARCHAR(64) DEFAULT NULL,
@@ -351,6 +368,7 @@ async function ensureCoreSchema() {
                 rpc_text_1 TEXT,
                 rpc_details_1 TEXT,
                 rpc_elapsed_seconds_1 INT DEFAULT NULL,
+                rpc_started_at_1 DATETIME DEFAULT NULL,
                 rpc_button_label_1 VARCHAR(64) DEFAULT NULL,
                 rpc_button_url_1 TEXT,
                 rpc_large_image_source_url TEXT,

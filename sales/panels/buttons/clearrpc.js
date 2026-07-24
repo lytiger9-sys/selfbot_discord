@@ -13,6 +13,7 @@ module.exports = {
                 rpc_text_1,
                 rpc_details_1,
                 rpc_elapsed_seconds_1,
+                rpc_started_at_1,
                 rpc_button_label_1,
                 rpc_button_url_1,
                 rpc_button_label_2,
@@ -23,12 +24,13 @@ module.exports = {
                 rpc_details_2,
                 rpc_elapsed_seconds_2
             )
-             VALUES (?, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)
+             VALUES (?, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)
              ON DUPLICATE KEY UPDATE
              rpc_text = NULL,
              rpc_text_1 = NULL,
              rpc_details_1 = NULL,
              rpc_elapsed_seconds_1 = NULL,
+             rpc_started_at_1 = NULL,
              rpc_button_label_1 = NULL,
              rpc_button_url_1 = NULL,
              rpc_button_label_2 = NULL,
