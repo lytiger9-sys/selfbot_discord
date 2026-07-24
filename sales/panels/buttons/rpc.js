@@ -66,6 +66,12 @@ module.exports = {
                 throw new Error('ELAPSED_TIME_INVALID');
             }
 
+            // elapsed가 입력되면 현재 시간에서 빼서 실제 시작 시간 계산
+            // 예: elapsed=36000초 → started_at = Date.now() - 36000초 = 어제 00시
+            const startedAt = elapsedSeconds !== null
+                ? new Date(Date.now() - (elapsedSeconds * 1000))
+                : undefined;
+
             await pool.execute(
                 `INSERT INTO user_settings (
                     user_id,
@@ -73,20 +79,22 @@ module.exports = {
                     rpc_text_1,
                     rpc_details_1,
                     rpc_elapsed_seconds_1,
+                    rpc_started_at_1,
                     rpc_text_2,
                     rpc_details_2,
                     rpc_elapsed_seconds_2
                 )
-                 VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL)
+                 VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, NULL)
                  ON DUPLICATE KEY UPDATE
                  rpc_text = VALUES(rpc_text),
                  rpc_text_1 = VALUES(rpc_text_1),
                  rpc_details_1 = VALUES(rpc_details_1),
-                 rpc_elapsed_seconds_1 = VALUES(rpc_elapsed_seconds_1),
+                 rpc_elapsed_seconds_1 = COALESCE(VALUES(rpc_elapsed_seconds_1), rpc_elapsed_seconds_1),
+                 rpc_started_at_1 = COALESCE(VALUES(rpc_started_at_1), rpc_started_at_1),
                  rpc_text_2 = NULL,
                  rpc_details_2 = NULL,
                  rpc_elapsed_seconds_2 = NULL`,
-                [interaction.user.id, title, title, details, elapsedSeconds]
+                [interaction.user.id, title, title, details, elapsedSeconds, startedAt]
             );
 
             await refreshLicensedUserPresence(interaction.user.id).catch(() => {});

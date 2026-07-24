@@ -71,6 +71,7 @@ function normalizeProfileSettings(row = {}) {
             details: normalizeOptionalText(row.streaming_details),
             url: normalizeOptionalText(row.streaming_url),
             elapsedSeconds: normalizeOptionalInteger(row.streaming_elapsed_seconds),
+            startedAt: row.streaming_started_at ? new Date(row.streaming_started_at) : null,
             largeImageUrl: normalizeOptionalText(row.streaming_large_image_url),
             smallImageUrl: normalizeOptionalText(row.streaming_small_image_url),
             buttons: normalizeStoredButtons(
@@ -82,6 +83,7 @@ function normalizeProfileSettings(row = {}) {
             title: normalizeOptionalText(row.rpc_text_1 || row.rpc_text),
             details: normalizeOptionalText(row.rpc_details_1),
             elapsedSeconds: normalizeOptionalInteger(row.rpc_elapsed_seconds_1),
+            startedAt: row.rpc_started_at_1 ? new Date(row.rpc_started_at_1) : null,
             largeImageUrl: normalizeOptionalText(row.rpc_large_image_url),
             smallImageUrl: normalizeOptionalText(row.rpc_small_image_url),
             buttons: normalizeStoredButtons(
@@ -154,12 +156,19 @@ function applyActivityButtons(activity, buttons) {
     }
 }
 
-function applyElapsedTimestamp(activity, elapsedSeconds) {
-    if (!Number.isInteger(elapsedSeconds) || elapsedSeconds < 0) {
+function applyElapsedTimestamp(activity, descriptor) {
+    // startedAt이 있으면 그대로 사용 (실제 시작 시간이므로 누적 가능)
+    if (descriptor.startedAt instanceof Date && !isNaN(descriptor.startedAt)) {
+        activity.setStartTimestamp(descriptor.startedAt);
         return;
     }
 
-    activity.setStartTimestamp(Date.now() - (elapsedSeconds * 1000));
+    // 없으면 기존 방식 (elapsedSeconds 기반)
+    if (!Number.isInteger(descriptor.elapsedSeconds) || descriptor.elapsedSeconds < 0) {
+        return;
+    }
+
+    activity.setStartTimestamp(Date.now() - (descriptor.elapsedSeconds * 1000));
 }
 
 function assignActivityIdentity(activity, activityId, index) {
@@ -190,7 +199,7 @@ function createActivity(client, descriptor) {
         activity.setState(descriptor.state);
     }
 
-    applyElapsedTimestamp(activity, descriptor.elapsedSeconds);
+    applyElapsedTimestamp(activity, descriptor);
     applyActivityAssets(activity, descriptor);
     applyActivityButtons(activity, descriptor.buttons);
 
@@ -213,6 +222,7 @@ async function buildActivities(client, settings) {
         const { largeImage, smallImage } = await resolveImageUrls(client, settings.streaming);
         descriptors.push({
             ...buildStreamingDescriptor(settings.streaming, descriptors.length),
+            startedAt: settings.streaming.startedAt,
             largeImageUrl: largeImage || settings.streaming.largeImageUrl,
             smallImageUrl: smallImage || settings.streaming.smallImageUrl
         });
@@ -223,6 +233,7 @@ async function buildActivities(client, settings) {
         const { largeImage, smallImage } = await resolveImageUrls(client, settings.rpc);
         descriptors.push({
             ...buildRpcDescriptor(settings.rpc, descriptors.length),
+            startedAt: settings.rpc.startedAt,
             largeImageUrl: largeImage || settings.rpc.largeImageUrl,
             smallImageUrl: smallImage || settings.rpc.smallImageUrl
         });
@@ -254,7 +265,7 @@ function createActivityAsync(client, descriptor) {
         activity.setState(descriptor.state);
     }
 
-    applyElapsedTimestamp(activity, descriptor.elapsedSeconds);
+    applyElapsedTimestamp(activity, descriptor);
     applyActivityAssets(activity, descriptor);
     applyActivityButtons(activity, descriptor.buttons);
 
@@ -278,6 +289,7 @@ async function applyStoredProfileSettings(client, { force = false } = {}) {
             streaming_details,
             streaming_url,
             streaming_elapsed_seconds,
+            streaming_started_at,
             streaming_button_label,
             streaming_button_url,
             streaming_button_label_2,
@@ -288,6 +300,7 @@ async function applyStoredProfileSettings(client, { force = false } = {}) {
             rpc_text_1,
             rpc_details_1,
             rpc_elapsed_seconds_1,
+            rpc_started_at_1,
             rpc_button_label_1,
             rpc_button_url_1,
             rpc_button_label_2,

@@ -79,21 +79,28 @@ module.exports = {
                 throw new Error('ELAPSED_TIME_INVALID');
             }
 
+            // elapsed가 입력되면 현재 시간에서 빼서 실제 시작 시간 계산
+            const startedAt = elapsedSeconds !== null
+                ? new Date(Date.now() - (elapsedSeconds * 1000))
+                : undefined;
+
             await pool.execute(
                 `INSERT INTO user_settings (
                     user_id,
                     streaming_text,
                     streaming_details,
                     streaming_url,
-                    streaming_elapsed_seconds
+                    streaming_elapsed_seconds,
+                    streaming_started_at
                 )
-                 VALUES (?, ?, ?, ?, ?)
+                 VALUES (?, ?, ?, ?, ?, ?)
                  ON DUPLICATE KEY UPDATE
                  streaming_text = VALUES(streaming_text),
                  streaming_details = VALUES(streaming_details),
                  streaming_url = VALUES(streaming_url),
-                 streaming_elapsed_seconds = VALUES(streaming_elapsed_seconds)`,
-                [interaction.user.id, title, details, streamingUrl, elapsedSeconds]
+                 streaming_elapsed_seconds = COALESCE(VALUES(streaming_elapsed_seconds), streaming_elapsed_seconds),
+                 streaming_started_at = COALESCE(VALUES(streaming_started_at), streaming_started_at)`,
+                [interaction.user.id, title, details, streamingUrl, elapsedSeconds, startedAt]
             );
 
             await refreshLicensedUserPresence(interaction.user.id).catch(() => {});
