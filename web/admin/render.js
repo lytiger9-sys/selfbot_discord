@@ -381,7 +381,7 @@ function renderLayout({ title, body, pageClass = '' }) {
     }
     .license-layout {
       display: grid;
-      grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr);
       gap: 18px;
       align-items: stretch;
     }
@@ -389,8 +389,11 @@ function renderLayout({ title, body, pageClass = '' }) {
       min-width: 0;
     }
     @media (min-width: 1081px) {
-      .license-layout > .card {
-        min-height: clamp(640px, 72vh, 920px);
+      .license-filter-card {
+        min-height: clamp(620px, 72vh, 920px);
+      }
+      .license-results-card {
+        min-height: clamp(420px, 58vh, 760px);
       }
     }
     .license-filter-card {
@@ -704,7 +707,6 @@ function renderLayout({ title, body, pageClass = '' }) {
       .app-shell { grid-template-columns: 1fr; }
       .sidebar { position: static; min-height: auto; }
       .span-4, .span-5, .span-7, .span-8, .stat-card { grid-column: span 12; }
-      .license-layout { grid-template-columns: 1fr; }
       .license-layout > .card { min-height: 0; }
       .form-grid-3 { grid-template-columns: 1fr; }
     }
