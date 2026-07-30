@@ -49,7 +49,6 @@ function renderLayout({ title, body, pageClass = '' }) {
       --radius-md: 18px;
       --radius-sm: 12px;
       --font-ui: "Pretendard Variable", "SUIT Variable", "Noto Sans KR", sans-serif;
-      --license-panel-height: clamp(640px, 72vh, 920px);
     }
     * { box-sizing: border-box; }
     html { color-scheme: light; }
@@ -389,10 +388,6 @@ function renderLayout({ title, body, pageClass = '' }) {
     .license-layout > .card {
       min-width: 0;
     }
-    .license-filter-card,
-    .license-results-card {
-      height: var(--license-panel-height);
-    }
     .license-filter-card {
       display: flex;
       flex-direction: column;
@@ -510,29 +505,15 @@ function renderLayout({ title, body, pageClass = '' }) {
       gap: 10px;
     }
     .license-filter-form {
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-      min-height: 0;
-      gap: 18px;
-    }
-    .license-filter-scroll {
       display: grid;
       gap: 18px;
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      padding-right: 4px;
     }
     .license-actions {
       display: flex;
       align-items: center;
       gap: 10px;
       flex-wrap: wrap;
-      margin-top: auto;
-      padding-top: 18px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      flex: 0 0 auto;
+      margin-top: 6px;
     }
     .license-list-toolbar {
       margin-bottom: 0;
@@ -705,9 +686,6 @@ function renderLayout({ title, body, pageClass = '' }) {
       .form-grid-3 { grid-template-columns: 1fr; }
     }
     @media (max-width: 720px) {
-      :root {
-        --license-panel-height: clamp(460px, 72vh, 680px);
-      }
       .page { padding: 18px; }
       .hero { flex-direction: column; align-items: flex-start; }
       .form-grid { grid-template-columns: 1fr; }
@@ -1087,8 +1065,7 @@ function renderLicensePage({ session, licenseRows, filters, noticeMessage = '', 
               </div>
             </div>
             <form method="get" action="/admin/licenses" class="license-filter-form">
-              <div class="license-filter-scroll">
-                <div class="license-filter-search">
+              <div class="license-filter-search">
                 <label for="license-query">검색</label>
                 <input id="license-query" name="q" type="text" placeholder="라이센스 키 또는 사용자 ID" value="${escapeHtml(filters.q || '')}" />
               </div>
@@ -1119,8 +1096,6 @@ function renderLicensePage({ session, licenseRows, filters, noticeMessage = '', 
                   <input id="license-created-date" name="created_date" type="date" value="${createdValue}" />
                 </div>
               `)}
-
-              </div>
 
               <div class="license-actions">
                 <button type="submit">적용</button>
