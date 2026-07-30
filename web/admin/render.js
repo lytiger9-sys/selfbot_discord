@@ -49,6 +49,7 @@ function renderLayout({ title, body, pageClass = '' }) {
       --radius-md: 18px;
       --radius-sm: 12px;
       --font-ui: "Pretendard Variable", "SUIT Variable", "Noto Sans KR", sans-serif;
+      --license-panel-height: clamp(640px, 72vh, 920px);
     }
     * { box-sizing: border-box; }
     html { color-scheme: light; }
@@ -383,10 +384,14 @@ function renderLayout({ title, body, pageClass = '' }) {
       display: grid;
       grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
       gap: 18px;
-      align-items: start;
+      align-items: stretch;
     }
     .license-layout > .card {
       min-width: 0;
+    }
+    .license-filter-card,
+    .license-results-card {
+      height: var(--license-panel-height);
     }
     .license-filter-card {
       display: flex;
@@ -700,6 +705,9 @@ function renderLayout({ title, body, pageClass = '' }) {
       .form-grid-3 { grid-template-columns: 1fr; }
     }
     @media (max-width: 720px) {
+      :root {
+        --license-panel-height: clamp(460px, 72vh, 680px);
+      }
       .page { padding: 18px; }
       .hero { flex-direction: column; align-items: flex-start; }
       .form-grid { grid-template-columns: 1fr; }
@@ -720,86 +728,6 @@ function renderLayout({ title, body, pageClass = '' }) {
         event.preventDefault();
       }
     });
-
-    const syncLicenseFilterBodies = () => {
-      document.querySelectorAll('input[data-license-filter-toggle]').forEach((toggle) => {
-        if (!(toggle instanceof HTMLInputElement)) {
-          return;
-        }
-
-        const section = toggle.closest('.license-filter-section');
-        if (!section) {
-          return;
-        }
-
-        const body = section.querySelector('.license-filter-body');
-        if (body) {
-          body.hidden = !toggle.checked;
-        }
-      });
-    };
-
-    let licenseResultsHeightObserver = null;
-
-    const syncLicenseResultsHeight = () => {
-      const filterCard = document.querySelector('.license-filter-card');
-      const resultsCard = document.querySelector('.license-results-card');
-      if (!(filterCard instanceof HTMLElement) || !(resultsCard instanceof HTMLElement)) {
-        return;
-      }
-
-      if (window.matchMedia('(max-width: 1080px)').matches) {
-        resultsCard.style.height = '';
-        return;
-      }
-
-      const height = Math.ceil(filterCard.getBoundingClientRect().height);
-      resultsCard.style.height = height + 'px';
-    };
-
-    const bindLicenseResultsHeightSync = () => {
-      const filterCard = document.querySelector('.license-filter-card');
-      if (!(filterCard instanceof HTMLElement) || typeof ResizeObserver === 'undefined') {
-        return;
-      }
-
-      if (licenseResultsHeightObserver) {
-        licenseResultsHeightObserver.disconnect();
-      }
-
-      licenseResultsHeightObserver = new ResizeObserver(() => {
-        syncLicenseResultsHeight();
-      });
-      licenseResultsHeightObserver.observe(filterCard);
-    };
-
-    document.addEventListener('change', function(event) {
-      const target = event.target;
-      if (!(target instanceof HTMLInputElement)) {
-        return;
-      }
-
-      if (!target.matches('input[data-license-filter-toggle]')) {
-        return;
-      }
-
-      const section = target.closest('.license-filter-section');
-      if (!section) {
-        return;
-      }
-
-      const body = section.querySelector('.license-filter-body');
-      if (body) {
-        body.hidden = !target.checked;
-      }
-
-      syncLicenseResultsHeight();
-    });
-
-    syncLicenseFilterBodies();
-    bindLicenseResultsHeightSync();
-    syncLicenseResultsHeight();
-    window.addEventListener('resize', syncLicenseResultsHeight);
   </script>
 </body>
 </html>`;
@@ -1043,7 +971,7 @@ function renderLicenseFieldToggle(name, checked) {
     return `
       <label class="license-toggle">
         <input type="hidden" name="${name}" value="0" />
-        <input type="checkbox" name="${name}" value="1" data-license-filter-toggle="true" ${checked ? 'checked' : ''} />
+        <input type="checkbox" name="${name}" value="1" ${checked ? 'checked' : ''} />
         <span>적용</span>
       </label>`;
 }
@@ -1055,7 +983,7 @@ function renderLicenseFieldGroup(title, toggleName, toggleChecked, bodyHtml) {
           <div class="license-filter-section-title">${escapeHtml(title)}</div>
           ${renderLicenseFieldToggle(toggleName, toggleChecked)}
         </div>
-        <div class="license-filter-body" ${toggleChecked ? '' : 'hidden'}>
+        <div class="license-filter-body">
           ${bodyHtml}
         </div>
       </section>`;
