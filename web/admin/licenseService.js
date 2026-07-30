@@ -82,7 +82,7 @@ function getStatusSelection(searchParams) {
     case 'used':
         return { statusEnabled: true, statusActive: true, statusExpired: true, statusUnused: false, legacyStatus };
     default:
-        return { statusEnabled: true, statusActive: true, statusExpired: true, statusUnused: true, legacyStatus: 'all' };
+        return { statusEnabled: false, statusActive: false, statusExpired: false, statusUnused: false, legacyStatus: 'all' };
     }
 }
 
