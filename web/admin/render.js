@@ -383,7 +383,7 @@ function renderLayout({ title, body, pageClass = '' }) {
       display: grid;
       grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
       gap: 18px;
-      align-items: stretch;
+      align-items: start;
     }
     .license-layout > .card {
       min-width: 0;
@@ -406,6 +406,10 @@ function renderLayout({ title, body, pageClass = '' }) {
       display: flex;
       flex-direction: column;
       gap: 18px;
+      flex: 1;
+      min-height: 0;
+    }
+    .license-results-card .table-wrap {
       flex: 1;
       min-height: 0;
     }
@@ -706,6 +710,39 @@ function renderLayout({ title, body, pageClass = '' }) {
         event.preventDefault();
       }
     });
+
+    let licenseResultsHeightObserver = null;
+
+    const syncLicenseResultsHeight = () => {
+      const filterCard = document.querySelector('.license-filter-card');
+      const resultsCard = document.querySelector('.license-results-card');
+      if (!(filterCard instanceof HTMLElement) || !(resultsCard instanceof HTMLElement)) {
+        return;
+      }
+
+      const height = Math.ceil(filterCard.getBoundingClientRect().height);
+      resultsCard.style.height = height + 'px';
+    };
+
+    const bindLicenseResultsHeightSync = () => {
+      const filterCard = document.querySelector('.license-filter-card');
+      if (!(filterCard instanceof HTMLElement) || typeof ResizeObserver === 'undefined') {
+        return;
+      }
+
+      if (licenseResultsHeightObserver) {
+        licenseResultsHeightObserver.disconnect();
+      }
+
+      licenseResultsHeightObserver = new ResizeObserver(() => {
+        syncLicenseResultsHeight();
+      });
+      licenseResultsHeightObserver.observe(filterCard);
+    };
+
+    bindLicenseResultsHeightSync();
+    syncLicenseResultsHeight();
+    window.addEventListener('resize', syncLicenseResultsHeight);
   </script>
 </body>
 </html>`;
