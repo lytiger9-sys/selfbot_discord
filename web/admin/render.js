@@ -381,20 +381,12 @@ function renderLayout({ title, body, pageClass = '' }) {
     }
     .license-layout {
       display: grid;
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
       gap: 18px;
-      align-items: stretch;
+      align-items: start;
     }
     .license-layout > .card {
       min-width: 0;
-    }
-    @media (min-width: 1081px) {
-      .license-filter-card {
-        min-height: clamp(620px, 72vh, 920px);
-      }
-      .license-results-card {
-        min-height: clamp(420px, 58vh, 760px);
-      }
     }
     .license-filter-card {
       display: flex;
@@ -416,10 +408,6 @@ function renderLayout({ title, body, pageClass = '' }) {
       gap: 18px;
       flex: 1;
       min-height: 0;
-    }
-    .license-results-card .card-section {
-      display: flex;
-      flex-direction: column;
     }
     .license-filter-head {
       display: flex;
@@ -707,6 +695,7 @@ function renderLayout({ title, body, pageClass = '' }) {
       .app-shell { grid-template-columns: 1fr; }
       .sidebar { position: static; min-height: auto; }
       .span-4, .span-5, .span-7, .span-8, .stat-card { grid-column: span 12; }
+      .license-layout { grid-template-columns: 1fr; }
       .license-layout > .card { min-height: 0; }
       .form-grid-3 { grid-template-columns: 1fr; }
     }
@@ -750,6 +739,40 @@ function renderLayout({ title, body, pageClass = '' }) {
       });
     };
 
+    let licenseResultsHeightObserver = null;
+
+    const syncLicenseResultsHeight = () => {
+      const filterCard = document.querySelector('.license-filter-card');
+      const resultsCard = document.querySelector('.license-results-card');
+      if (!(filterCard instanceof HTMLElement) || !(resultsCard instanceof HTMLElement)) {
+        return;
+      }
+
+      if (window.matchMedia('(max-width: 1080px)').matches) {
+        resultsCard.style.height = '';
+        return;
+      }
+
+      const height = Math.ceil(filterCard.getBoundingClientRect().height);
+      resultsCard.style.height = height + 'px';
+    };
+
+    const bindLicenseResultsHeightSync = () => {
+      const filterCard = document.querySelector('.license-filter-card');
+      if (!(filterCard instanceof HTMLElement) || typeof ResizeObserver === 'undefined') {
+        return;
+      }
+
+      if (licenseResultsHeightObserver) {
+        licenseResultsHeightObserver.disconnect();
+      }
+
+      licenseResultsHeightObserver = new ResizeObserver(() => {
+        syncLicenseResultsHeight();
+      });
+      licenseResultsHeightObserver.observe(filterCard);
+    };
+
     document.addEventListener('change', function(event) {
       const target = event.target;
       if (!(target instanceof HTMLInputElement)) {
@@ -769,9 +792,14 @@ function renderLayout({ title, body, pageClass = '' }) {
       if (body) {
         body.hidden = !target.checked;
       }
+
+      syncLicenseResultsHeight();
     });
 
     syncLicenseFilterBodies();
+    bindLicenseResultsHeightSync();
+    syncLicenseResultsHeight();
+    window.addEventListener('resize', syncLicenseResultsHeight);
   </script>
 </body>
 </html>`;
