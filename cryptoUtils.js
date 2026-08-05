@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 require('dotenv').config();
 
-const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'v6yB9pL2nR5xT8zW1aQ4sD7fG0hJ3kL6'; // 32자 키
+const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY; // 32자 키
 const IV_LENGTH = 16;
 
 function encrypt(text) {
