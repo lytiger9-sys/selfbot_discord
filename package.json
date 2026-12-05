@@ -11,7 +11,7 @@
     "discord.js": "^13.17.1",
     "discord.js-selfbot-v13": "^3.7.1",
     "dotenv": "^16.0.0",
-    "mysql2": "^3.0.0",
+    "mongodb": "^7.10.0",
     "uuid": "^9.0.0"
   }
 }

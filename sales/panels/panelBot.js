@@ -12,6 +12,7 @@ const {
     getUserLicenseSummary,
     isLicenseActive
 } = require('../../utils/licenseUtils');
+const { isMasterUser } = require('../../utils/adminStore');
 const { getMaintenanceModeEnabled } = require('../../utils/maintenanceMode');
 
 let panelBotClient = null;
@@ -140,7 +141,7 @@ function attachPanelBotEvents(client) {
                 const handler = client.panelButtons.get(interaction.customId)
                     || client.panelButtons.find(item => interaction.customId.startsWith(item.customId));
 
-                if (handler?.requiresActiveLicense) {
+                if (handler?.requiresActiveLicense && !isMasterUser(interaction.user.id)) {
                     const summary = await getUserLicenseSummary(interaction.user.id);
                     const hasActiveLicense = isLicenseActive(summary);
 
@@ -167,7 +168,7 @@ function attachPanelBotEvents(client) {
                 const handler = client.panelModals.get(interaction.customId)
                     || client.panelModals.find(item => interaction.customId.startsWith(item.modalCustomId));
 
-                if (handler?.requiresActiveLicense) {
+                if (handler?.requiresActiveLicense && !isMasterUser(interaction.user.id)) {
                     const summary = await getUserLicenseSummary(interaction.user.id);
                     const hasActiveLicense = isLicenseActive(summary);
 
