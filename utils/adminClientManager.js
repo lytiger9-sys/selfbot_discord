@@ -14,6 +14,7 @@ const {
     stopPartnerAutomationScheduler
 } = require('./partnerAutomation');
 const {
+    applyStoredProfileSettings,
     startProfileSync,
     stopProfileSync
 } = require('./profileSync');
@@ -193,7 +194,21 @@ async function refreshAdminClient(userId) {
     await reconcileAdminClient(row);
 }
 
+async function refreshAdminClientPresence(userId) {
+    if (!userId) return false;
+
+    await refreshAdminClient(userId);
+    const entry = managedClients.get(String(userId));
+    if (!entry?.client?.user?.id) {
+        return false;
+    }
+
+    await applyStoredProfileSettings(entry.client, { force: true });
+    return true;
+}
+
 module.exports = {
     refreshAdminClient,
+    refreshAdminClientPresence,
     startAdminClientManager
 };

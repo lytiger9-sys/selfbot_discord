@@ -11,7 +11,7 @@ const {
     STREAMING_PANEL_TEXT
 } = require('../../../utils/activityPanelText');
 const { fetchActivityUserSettings, toModalValue } = require('../../../utils/activityUserSettings');
-const { refreshLicensedUserPresence } = require('../../../utils/licensedUserManager');
+const { refreshRuntimeUserPresence } = require('../../../utils/runtimeUserPresence');
 const { createPanelModal } = require('../../../utils/panelModal');
 
 module.exports = {
@@ -103,7 +103,7 @@ module.exports = {
                 [interaction.user.id, title, details, streamingUrl, elapsedSeconds, startedAt]
             );
 
-            await refreshLicensedUserPresence(interaction.user.id).catch(() => {});
+            await refreshRuntimeUserPresence(interaction.user.id).catch(() => {});
 
             const elapsedText = formatElapsedSeconds(elapsedSeconds);
             await interaction.reply({

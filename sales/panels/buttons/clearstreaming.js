@@ -1,6 +1,6 @@
 const pool = require('../../../db');
 const { STREAMING_PANEL_TEXT } = require('../../../utils/activityPanelText');
-const { refreshLicensedUserPresence } = require('../../../utils/licensedUserManager');
+const { refreshRuntimeUserPresence } = require('../../../utils/runtimeUserPresence');
 
 module.exports = {
     customId: 'clear_streaming',
@@ -36,7 +36,7 @@ module.exports = {
              streaming_small_image_url = NULL`,
             [interaction.user.id]
         );
-        await refreshLicensedUserPresence(interaction.user.id).catch(() => {});
+        await refreshRuntimeUserPresence(interaction.user.id).catch(() => {});
 
         await interaction.reply({
             content: STREAMING_PANEL_TEXT.cleared,

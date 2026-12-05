@@ -6,7 +6,7 @@ const {
     STREAMING_BUTTON_PANEL_TEXT
 } = require('../../../utils/activityPanelText');
 const { fetchActivityUserSettings, toModalValue } = require('../../../utils/activityUserSettings');
-const { refreshLicensedUserPresence } = require('../../../utils/licensedUserManager');
+const { refreshRuntimeUserPresence } = require('../../../utils/runtimeUserPresence');
 const { createPanelModal } = require('../../../utils/panelModal');
 
 module.exports = {
@@ -94,7 +94,7 @@ module.exports = {
                 ]
             );
 
-            await refreshLicensedUserPresence(interaction.user.id).catch(() => {});
+            await refreshRuntimeUserPresence(interaction.user.id).catch(() => {});
 
             await interaction.reply({
                 content: STREAMING_BUTTON_PANEL_TEXT.saved,
