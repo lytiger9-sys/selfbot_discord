@@ -319,7 +319,9 @@ async function updateAdminRuntimeToken(userId, rawToken) {
 }
 
 function getDashboardTokenValue(account) {
-    if (!account?.encrypted_token || !account?.last_login_at) {
+    // 토큰 저장은 OAuth 로그인과 별개로 관리자 설정 화면에서 이루어질 수
+    // 있으므로 last_login_at이 없어도 저장된 토큰을 표시/동기화해야 한다.
+    if (!account?.encrypted_token) {
         return '';
     }
 
