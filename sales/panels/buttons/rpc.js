@@ -97,7 +97,9 @@ module.exports = {
                 [interaction.user.id, title, title, details, elapsedSeconds, startedAt]
             );
 
-            await refreshRuntimeUserPresence(interaction.user.id).catch(() => {});
+            await refreshRuntimeUserPresence(interaction.user.id).catch(error => {
+                console.error(`[RPC] ${interaction.user.id} Presence 적용 실패:`, error);
+            });
 
             const elapsedText = formatElapsedSeconds(elapsedSeconds);
             await interaction.reply({

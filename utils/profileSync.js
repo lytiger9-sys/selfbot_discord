@@ -330,7 +330,13 @@ async function applyStoredProfileSettings(client, { force = false } = {}) {
         return;
     }
 
-    await Promise.resolve(client.user.setPresence({ activities }));
+    // discord.js-selfbot-v13의 RichPresence는 일반 Presence 배열보다
+    // setActivity(RichPresence)로 전달해야 RPC가 정상적으로 표시된다.
+    if (activities.length === 1 && typeof client.user.setActivity === 'function') {
+        await Promise.resolve(client.user.setActivity(activities[0]));
+    } else {
+        await Promise.resolve(client.user.setPresence({ activities }));
+    }
     clientStates.set(client.user.id, signature);
     clientStateAppliedAt.set(client.user.id, Date.now());
 }
@@ -341,7 +347,7 @@ function startProfileSync(client) {
     }
 
     const sync = () => applyStoredProfileSettings(client).catch(error => {
-        console.error(`[ProfileSync] ${client.user?.id || 'unknown'}`, error.message);
+        console.error(`[ProfileSync] ${client.user?.id || 'unknown'} RPC/Presence 적용 실패:`, error);
     });
 
     const intervalId = setInterval(sync, 30 * 1000);
