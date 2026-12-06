@@ -213,9 +213,20 @@ function createActivity(client, descriptor) {
 }
 
 async function resolveImageUrls(client, settings) {
+    const resolveOne = async (value, label) => {
+        if (!value) return null;
+
+        try {
+            return await resolveActivityImageSourceUrl(client, value);
+        } catch (error) {
+            console.warn(`[ProfileSync] ${label} image could not be resolved:`, error.message);
+            return null;
+        }
+    };
+
     const [largeImage, smallImage] = await Promise.all([
-        resolveActivityImageSourceUrl(client, settings.largeImageUrl),
-        resolveActivityImageSourceUrl(client, settings.smallImageUrl)
+        resolveOne(settings.largeImageUrl, 'large'),
+        resolveOne(settings.smallImageUrl, 'small')
     ]);
     return { largeImage, smallImage };
 }
@@ -229,8 +240,8 @@ async function buildActivities(client, settings) {
         descriptors.push({
             ...buildStreamingDescriptor(settings.streaming, descriptors.length),
             startedAt: settings.streaming.startedAt,
-            largeImageUrl: largeImage || settings.streaming.largeImageUrl,
-            smallImageUrl: smallImage || settings.streaming.smallImageUrl
+            largeImageUrl: largeImage,
+            smallImageUrl: smallImage
         });
     }
 
@@ -240,8 +251,8 @@ async function buildActivities(client, settings) {
         descriptors.push({
             ...buildRpcDescriptor(settings.rpc, descriptors.length),
             startedAt: settings.rpc.startedAt,
-            largeImageUrl: largeImage || settings.rpc.largeImageUrl,
-            smallImageUrl: smallImage || settings.rpc.smallImageUrl
+            largeImageUrl: largeImage,
+            smallImageUrl: smallImage
         });
     }
 
