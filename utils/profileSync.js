@@ -307,6 +307,55 @@ function buildSettingsSignature(settings) {
     });
 }
 
+function serializeOfficialActivity(activity) {
+    const source = activity.toJSON();
+    const payload = {
+        name: source.name,
+        type: source.type,
+        created_at: source.created_at,
+        timestamps: source.timestamps,
+        application_id: source.application_id,
+        details: source.details,
+        state: source.state,
+        url: source.url,
+        assets: source.assets,
+        secrets: source.secrets,
+        instance: source.instance,
+        flags: source.flags,
+        buttons: Array.isArray(activity.buttons)
+            ? activity.buttons.map(button => ({
+                label: button.label || button.name,
+                url: button.url
+            }))
+            : []
+    };
+
+    return Object.fromEntries(
+        Object.entries(payload).filter(([, value]) => {
+            if (value === null || value === undefined) return false;
+            if (Array.isArray(value) && value.length === 0) return false;
+            return true;
+        })
+    );
+}
+
+function sendOfficialPresence(client, activities) {
+    if (!client.ws?.broadcast) {
+        throw new Error('Discord websocket is not available.');
+    }
+
+    const presence = client.presence;
+    client.ws.broadcast({
+        op: 3,
+        d: {
+            since: null,
+            activities: activities.map(serializeOfficialActivity),
+            status: presence?.status || 'online',
+            afk: Boolean(presence?.afk)
+        }
+    });
+}
+
 async function applyStoredProfileSettings(client, { force = false } = {}) {
     if (!client.user?.id) return;
 
@@ -351,13 +400,13 @@ async function applyStoredProfileSettings(client, { force = false } = {}) {
     const activities = await buildActivities(client, settings);
 
     if (!activities.length) {
-        await Promise.resolve(client.user.setPresence({ activities: [] }));
+        sendOfficialPresence(client, []);
         clientStates.set(client.user.id, signature);
         clientStateAppliedAt.set(client.user.id, Date.now());
         return;
     }
 
-    await Promise.resolve(client.user.setPresence({ activities }));
+    sendOfficialPresence(client, activities);
     clientStates.set(client.user.id, signature);
     clientStateAppliedAt.set(client.user.id, Date.now());
 }
