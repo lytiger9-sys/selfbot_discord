@@ -339,16 +339,22 @@ async function applyStoredProfileSettings(client, { force = false } = {}) {
         return;
     }
 
-    // discord.js-selfbot-v13의 RichPresence는 일반 Presence 배열보다
-    // setActivity(RichPresence)로 전달해야 RPC가 정상적으로 표시된다.
-    if (activities.length === 1 && typeof client.user.setActivity === 'function') {
-        const activityPayload = activities[0].toJSON();
-        await Promise.resolve(client.user.setActivity(activityPayload));
-    } else {
-        await Promise.resolve(client.user.setPresence({
-            activities: activities.map(activity => activity.toJSON())
-        }));
+    // 먼저 Discord가 확실히 허용하는 최소 활동 payload만 전송한다.
+    // session_id, created_at, 외부 첨부 이미지, 버튼 메타데이터가 포함된
+    // RichPresence payload는 Gateway에서 전체 활동이 무시될 수 있다.
+    const primaryActivity = activities[0];
+    const activityPayload = {
+        name: primaryActivity.name,
+        type: 0
+    };
+
+    if (primaryActivity.details) {
+        activityPayload.details = primaryActivity.details;
     }
+
+    await Promise.resolve(client.user.setPresence({
+        activities: [activityPayload]
+    }));
     clientStates.set(client.user.id, signature);
     clientStateAppliedAt.set(client.user.id, Date.now());
 }
