@@ -132,7 +132,9 @@ function applyActivityAssets(activity, activitySettings) {
             activity.setAssetsLargeImage(activitySettings.largeImageUrl);
         }
     } catch (error) {
-        // Ignore invalid image payloads and continue syncing the rest.
+        // A malformed asset must not leave a partially valid assets object behind.
+        if (activity.assets) delete activity.assets.largeImage;
+        console.warn('[ProfileSync] large image ignored:', error.message);
     }
 
     try {
@@ -140,7 +142,8 @@ function applyActivityAssets(activity, activitySettings) {
             activity.setAssetsSmallImage(activitySettings.smallImageUrl);
         }
     } catch (error) {
-        // Ignore invalid image payloads and continue syncing the rest.
+        if (activity.assets) delete activity.assets.smallImage;
+        console.warn('[ProfileSync] small image ignored:', error.message);
     }
 }
 
@@ -152,7 +155,10 @@ function applyActivityButtons(activity, buttons) {
     try {
         activity.setButtons(...buttons);
     } catch (error) {
-        // Ignore invalid button payloads until the user stores a valid one.
+        // Remove every partially created button field; Discord rejects malformed metadata.
+        delete activity.buttons;
+        delete activity.metadata;
+        console.warn('[ProfileSync] buttons ignored:', error.message);
     }
 }
 
