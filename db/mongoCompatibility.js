@@ -60,6 +60,63 @@ function parseColumns(value) {
     return value.split(',').map(column => column.trim().replace(/`/g, ''));
 }
 
+function splitSqlList(value) {
+    const parts = [];
+    let depth = 0;
+    let current = '';
+
+    for (const character of value) {
+        if (character === '(') depth += 1;
+        if (character === ')') depth = Math.max(0, depth - 1);
+
+        if (character === ',' && depth === 0) {
+            parts.push(current.trim());
+            current = '';
+            continue;
+        }
+
+        current += character;
+    }
+
+    if (current.trim()) parts.push(current.trim());
+    return parts;
+}
+
+function buildDuplicateUpdate(statement, document) {
+    const marker = statement.match(/\sON DUPLICATE KEY UPDATE\s+(.+)$/i);
+    if (!marker) return null;
+
+    const update = {};
+    for (const assignment of splitSqlList(marker[1])) {
+        const match = assignment.match(/^`?(\w+)`?\s*=\s*(.+)$/i);
+        if (!match) continue;
+
+        const [, field, expression] = match;
+        const incoming = document[field];
+        const coalesce = expression.match(/^COALESCE\(VALUES\(`?(\w+)`?\),\s*`?(\w+)`?\)$/i);
+
+        if (coalesce) {
+            const incomingField = coalesce[1];
+            if (document[incomingField] !== null && document[incomingField] !== undefined) {
+                update[field] = document[incomingField];
+            }
+            continue;
+        }
+
+        const valuesReference = expression.match(/^VALUES\(`?(\w+)`?\)$/i);
+        if (valuesReference) {
+            update[field] = document[valuesReference[1]];
+            continue;
+        }
+
+        const literal = parseValue(expression, [], { index: 0 });
+        if (literal !== undefined) update[field] = literal;
+        else if (incoming !== undefined) update[field] = incoming;
+    }
+
+    return update;
+}
+
 function parseAssignments(value, params, state) {
     const set = {};
     for (const assignment of value.split(',')) {
@@ -179,9 +236,15 @@ async function executeInsert(database, statement, params, options) {
     if (document[key] === undefined) throw new Error(`Insert into ${table} requires ${key}.`);
     document._id = String(document[key]);
     const duplicateUpdate = /ON DUPLICATE KEY UPDATE/i.test(statement);
+    const update = buildDuplicateUpdate(statement, document);
+    if (update) {
+        update[key] = document[key];
+    }
     const result = await database.collection(table).updateOne(
         { _id: document._id },
-        duplicateUpdate ? { $set: document, $setOnInsert: { created_at: new Date() } } : { $setOnInsert: document },
+        duplicateUpdate
+            ? { $set: update || document, $setOnInsert: { created_at: new Date() } }
+            : { $setOnInsert: document },
         { upsert: true, session: options.session }
     );
     return { affectedRows: result.upsertedCount || result.modifiedCount, insertId: document[key] };
