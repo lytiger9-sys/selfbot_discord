@@ -339,46 +339,14 @@ async function applyStoredProfileSettings(client, { force = false } = {}) {
         return;
     }
 
-    // Discord가 허용하는 필드만 골라서 전송한다.
-    // session_id, created_at, flags 등 라이브러리 내부 필드는 제외한다.
-    const primaryActivity = activities[0];
-    const activityPayload = {
-        name: primaryActivity.name,
-        type: 0
-    };
-
-    if (primaryActivity.details) {
-        activityPayload.details = primaryActivity.details;
+    // discord.js-selfbot-v13은 RichPresence 객체의 toJSON()에
+    // 버튼/이미지 메타데이터를 포함시키므로 객체를 그대로 전달한다.
+    // 임의의 activity id는 assignActivityIdentity에서 넣지 않는다.
+    if (activities.length === 1 && typeof client.user.setActivity === 'function') {
+        await Promise.resolve(client.user.setActivity(activities[0]));
+    } else {
+        await Promise.resolve(client.user.setPresence({ activities }));
     }
-
-    if (primaryActivity.timestamps?.start) {
-        activityPayload.timestamps = {
-            start: primaryActivity.timestamps.start
-        };
-    }
-
-    if (primaryActivity.applicationId && primaryActivity.assets?.toJSON) {
-        const assets = primaryActivity.assets.toJSON();
-        if (assets) {
-            activityPayload.application_id = primaryActivity.applicationId;
-            activityPayload.assets = assets;
-        }
-    }
-
-    if (Array.isArray(primaryActivity.buttons) && primaryActivity.buttons.length) {
-        activityPayload.buttons = primaryActivity.buttons.slice(0, 2);
-
-        const buttonUrls = primaryActivity.metadata?.button_urls;
-        if (Array.isArray(buttonUrls) && buttonUrls.length) {
-            activityPayload.metadata = {
-                button_urls: buttonUrls.slice(0, 2)
-            };
-        }
-    }
-
-    await Promise.resolve(client.user.setPresence({
-        activities: [activityPayload]
-    }));
     clientStates.set(client.user.id, signature);
     clientStateAppliedAt.set(client.user.id, Date.now());
 }
