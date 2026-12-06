@@ -154,6 +154,14 @@ function applyActivityButtons(activity, buttons) {
 
     try {
         activity.setButtons(...buttons);
+        // discord.js-selfbot-v13의 setButtons()는 레거시 형식인
+        // buttons: string[] + metadata.button_urls를 생성한다.
+        // 현재 Discord Gateway 송신 형식은 buttons: [{ label, url }]이다.
+        activity.buttons = buttons.map(button => ({
+            label: button.name,
+            url: button.url
+        }));
+        delete activity.metadata;
     } catch (error) {
         // Remove every partially created button field; Discord rejects malformed metadata.
         delete activity.buttons;
@@ -178,8 +186,10 @@ function applyElapsedTimestamp(activity, descriptor) {
 }
 
 function assignActivityIdentity(activity, activityId, index) {
-    activity.id = activityId;
     activity.createdTimestamp = Date.now() + index;
+    // id와 session_id는 수신 이벤트에서 사용하는 내부 필드이며,
+    // 공식 Update Presence 송신 Activity에는 포함하지 않는다.
+    activity.sessionId = null;
 }
 
 function createActivity(client, descriptor) {
