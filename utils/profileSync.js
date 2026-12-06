@@ -339,9 +339,8 @@ async function applyStoredProfileSettings(client, { force = false } = {}) {
         return;
     }
 
-    // 먼저 Discord가 확실히 허용하는 최소 활동 payload만 전송한다.
-    // session_id, created_at, 외부 첨부 이미지, 버튼 메타데이터가 포함된
-    // RichPresence payload는 Gateway에서 전체 활동이 무시될 수 있다.
+    // Discord가 허용하는 필드만 골라서 전송한다.
+    // session_id, created_at, flags 등 라이브러리 내부 필드는 제외한다.
     const primaryActivity = activities[0];
     const activityPayload = {
         name: primaryActivity.name,
@@ -350,6 +349,31 @@ async function applyStoredProfileSettings(client, { force = false } = {}) {
 
     if (primaryActivity.details) {
         activityPayload.details = primaryActivity.details;
+    }
+
+    if (primaryActivity.timestamps?.start) {
+        activityPayload.timestamps = {
+            start: primaryActivity.timestamps.start
+        };
+    }
+
+    if (primaryActivity.applicationId && primaryActivity.assets?.toJSON) {
+        const assets = primaryActivity.assets.toJSON();
+        if (assets) {
+            activityPayload.application_id = primaryActivity.applicationId;
+            activityPayload.assets = assets;
+        }
+    }
+
+    if (Array.isArray(primaryActivity.buttons) && primaryActivity.buttons.length) {
+        activityPayload.buttons = primaryActivity.buttons.slice(0, 2);
+
+        const buttonUrls = primaryActivity.metadata?.button_urls;
+        if (Array.isArray(buttonUrls) && buttonUrls.length) {
+            activityPayload.metadata = {
+                button_urls: buttonUrls.slice(0, 2)
+            };
+        }
     }
 
     await Promise.resolve(client.user.setPresence({
