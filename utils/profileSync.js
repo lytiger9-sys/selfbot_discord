@@ -172,8 +172,7 @@ function applyElapsedTimestamp(activity, descriptor) {
 }
 
 function assignActivityIdentity(activity, activityId, index) {
-    // 일반 Rich Presence에는 임의의 id를 넣지 않는다.
-    // Discord가 생성하는 활동 id와 충돌하거나 Presence를 무시할 수 있다.
+    activity.id = activityId;
     activity.createdTimestamp = Date.now() + index;
 }
 
@@ -324,14 +323,6 @@ async function applyStoredProfileSettings(client, { force = false } = {}) {
 
     const activities = await buildActivities(client, settings);
 
-    console.log(`[ProfileSync] ${client.user.id} RPC 상태:`, {
-        title: settings.rpc.title || null,
-        details: settings.rpc.details || null,
-        elapsedSeconds: settings.rpc.elapsedSeconds,
-        activityCount: activities.length,
-        activity: activities[0]?.toJSON?.() || null
-    });
-
     if (!activities.length) {
         await Promise.resolve(client.user.setPresence({ activities: [] }));
         clientStates.set(client.user.id, signature);
@@ -339,14 +330,7 @@ async function applyStoredProfileSettings(client, { force = false } = {}) {
         return;
     }
 
-    // discord.js-selfbot-v13은 RichPresence 객체의 toJSON()에
-    // 버튼/이미지 메타데이터를 포함시키므로 객체를 그대로 전달한다.
-    // 임의의 activity id는 assignActivityIdentity에서 넣지 않는다.
-    if (activities.length === 1 && typeof client.user.setActivity === 'function') {
-        await Promise.resolve(client.user.setActivity(activities[0]));
-    } else {
-        await Promise.resolve(client.user.setPresence({ activities }));
-    }
+    await Promise.resolve(client.user.setPresence({ activities }));
     clientStates.set(client.user.id, signature);
     clientStateAppliedAt.set(client.user.id, Date.now());
 }
